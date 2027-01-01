@@ -532,12 +532,12 @@ The routine cases are listed at the end; the others follow.
   #src("whitepaper/Fragment/Lib.lean", 625, 628)[member of a function space of types is the abstraction of its applications].
 
   *#src("whitepaper/Fragment/Sound.lean", 567, 577)[Rule proof-irrel]*, $a equiv b$ when $Gamma tack a => T_a => S_a red Sort u$
-  with $u eq.dot 0$, and likewise for $b$: \
+  with $u eq.dot 0$: \
   By the third claim twice and the first once, $lden a rden_rho in
   lden T_a rden_rho in TyU_0$, a truth value, whose only possible
   member is the point. So $a$ denotes the point, and the claim, which
-  is about sides that are not the point, holds vacuously. The two
-  types $T_a$ and $T_b$ were never compared, and the semantic
+  is about sides that are not the point, holds vacuously. Nothing
+  was asked of $b$ or its type, and the semantic
   invariants of $a$ and $b$ were not used.
 
   *#src("whitepaper/Fragment/Sound.lean", 283, 297)[Rule pi, inference]*, $Gamma tack forall x : A. thin B => Sort (imax(u,
@@ -657,9 +657,9 @@ take from typing. The two kinds are:
 
 #real[
   The checks are the checker's
-  #src("ConLeche/Kernel/Core.lean", 1449, 1455)[innermost lambda level],
-  #src("ConLeche/Kernel/Core.lean", 547, 552)[its $eta$] and
-  #src("ConLeche/Kernel/Core.lean", 901, 915)[the case of ι]. On real
+  #src("ConLeche/Kernel/Core.lean", 1436, 1442)[innermost lambda level],
+  #src("ConLeche/Kernel/Core.lean", 534, 539)[its $eta$] and
+  #src("ConLeche/Kernel/Core.lean", 888, 902)[the case of ι]. On real
   input neither kind ever fails: they never change a verdict on a
   stream the official kernel accepts. Both run at `--verified` only;
   `--trusted` skips them.
@@ -693,7 +693,7 @@ semantic invariant is satisfied by terms no typing judgement derives,
 so the common type is recomputed.
 
 *Innermost only.* The checker compares
-#src("whitepaper/Fragment/Rules.lean", 670, 714)[two lambda telescopes level by level], and
+#src("whitepaper/Fragment/Rules.lean", 668, 712)[two lambda telescopes level by level], and
 infers and compares the bodies' types only at the innermost level,
 where the descent through two syntactic lambdas stops (the next
 comparison is $eta$, or a reduction, or any other rule). At the outer
@@ -781,7 +781,7 @@ keeps the results of the two modes apart.
 
 #real[
   The checker's cheaper mode is
-  #src("ConLeche/Kernel/Core.lean", 1315, 1320)[`infer_only` exactly]. Like it,
+  #src("ConLeche/Kernel/Core.lean", 1302, 1307)[`infer_only` exactly]. Like it,
   the mode does not check a let-binding's value against its type
   (full inference does, @sec:infer); the soundness proof needs no
   such check, since the value is substituted.

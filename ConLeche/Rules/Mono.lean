@@ -391,10 +391,9 @@ theorem DefEq.mono (hx : Ext env env') :
   | _, _, _, .eta hn i₁ r e₁ e₂ i₂ e₃ =>
     .eta hn (Infer.mono hx i₁) (Red.mono hx r) (DefEq.mono hx e₁) (DefEq.mono hx e₂)
       (Infer.mono hx i₂) (DefEq.mono hx e₃)
-  | _, _, _, .proofFast h₁ h₂ => .proofFast (hx.proofFast h₁) (hx.proofFast h₂)
-  | _, _, _, .proofIrrel i₁ i₂ r₁ h₁ i₃ i₄ r₂ h₂ =>
-    .proofIrrel (Infer.mono hx i₁) (Infer.mono hx i₂) (Red.mono hx r₁) h₁ (Infer.mono hx i₃)
-      (Infer.mono hx i₄) (Red.mono hx r₂) h₂
+  | _, _, _, .proofFast h => .proofFast (hx.proofFast h)
+  | _, _, _, .proofIrrel i₁ i₂ r h =>
+    .proofIrrel (Infer.mono hx i₁) (Infer.mono hx i₂) (Red.mono hx r) h
   | _, _, _, .structEta i r h₃ h₄ h₅ h₆ h₇ h₈ h₉ h₁₀ h₁₁ h₁₂ h₁₃ h₁₄ dl₁ dl₂ =>
     .structEta (Infer.mono hx i) (Red.mono hx r) h₃ (hx.find _ _ h₄) h₅ h₆ (hx.find _ _ h₇)
       (hx.table _ _ h₈) h₉ h₁₀ h₁₁ h₁₂ h₁₃ h₁₄ (DefEqList.mono hx dl₁) (DefEqList.mono hx dl₂)

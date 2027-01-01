@@ -72,31 +72,24 @@ theorem defEqList_bridge (hd : DefEqBridge env r.defeq) :
       obtain ⟨hab, hrest⟩ := defEqList_step_inv h
       exact .cons (hd hab) (ih hrest)
 
-/-- `proofIrrel` ⇒ `DefEq.proofIrrel` (`proofIrrel_inv`). -/
+/-- `proofIrrel` on the left side ⇒ `DefEq.proofIrrel` (`proofIrrel_inv`). -/
 theorem proofIrrel_bridge (hw : WhnfBridge env r.whnf) (hio : InferIOBridge env r.inferIO)
     {d : Nat} {a b : Expr}
-    (h : proofIrrel r d a b = .ok true) :
+    (h : proofIrrel r d a = .ok true) :
     DefEq env d a b := by
-  obtain ⟨ta, sta, uT, tb, stb, vT, hta, hsta, hwsta, huT, htb, hstb, hwstb, hvT⟩ :=
-    proofIrrel_inv h
-  exact .proofIrrel (hio hta)
-    (hio hsta) (hw hwsta) huT
-    (hio htb) (hio hstb)
-    (hw hwstb) hvT
+  obtain ⟨ta, sta, uT, hta, hsta, hwsta, huT⟩ := proofIrrel_inv h
+  exact .proofIrrel (hio hta) (hio hsta) (hw hwsta) huT
 
-/-- `propIrrel` ⇒ `DefEq.proofFast` or `DefEq.proofIrrel`
+/-- `propIrrel` ⇒ `DefEq.proofFast` (at either side) or `DefEq.proofIrrel`
 (`propIrrel_inv`). -/
 theorem propIrrel_bridge (hw : WhnfBridge env r.whnf) (hio : InferIOBridge env r.inferIO)
     {d : Nat} {a b : Expr}
     (h : propIrrel r env d a b = .ok true) :
     DefEq env d a b := by
-  rcases propIrrel_inv h with ⟨hfa, hfb⟩ |
-    ⟨ta, sta, uT, tb, stb, vT, hta, hsta, hwsta, huT, htb, hstb, hwstb, hvT⟩
-  · exact .proofFast hfa hfb
-  · exact .proofIrrel (hio hta)
-      (hio hsta) (hw hwsta) huT
-      (hio htb) (hio hstb)
-      (hw hwstb) hvT
+  rcases propIrrel_inv h with (hfa | hfb) | ⟨ta, sta, uT, hta, hsta, hwsta, huT⟩
+  · exact .proofFast hfa
+  · exact .symm (.proofFast hfb)
+  · exact .proofIrrel (hio hta) (hio hsta) (hw hwsta) huT
 
 /-- `structEtaCertWith` at a given head-normal type ⇒ `DefEq.structEta`
 (`structEtaCertWith_inv`).  The two runs that produced `wtb` are

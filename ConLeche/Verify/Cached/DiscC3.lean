@@ -361,11 +361,11 @@ theorem wscoped_of_wscopedB {d : Nat} {e : Expr} (h : e.wscopedB d = true) :
 grind_pattern [conleche_grind] wscoped_of_wscopedB => e.wscopedB d
 
 /-- The proof-irrelevance certificate behind its mode gate. -/
-@[expose] def proofIrrelGate (cfg : CoreConfig) (r : CoreFns) (depth : Nat) (a b : Expr) : CheckM Bool :=
-  if cfg.mode.verifiedChecks then proofIrrel r depth a b else pure true
+@[expose] def proofIrrelGate (cfg : CoreConfig) (r : CoreFns) (depth : Nat) (a : Expr) : CheckM Bool :=
+  if cfg.mode.verifiedChecks then proofIrrel r depth a else pure true
 
-theorem proofIrrelGate_of (r : CoreFns) (depth : Nat) (a b : Expr) :
-    proofIrrelGate (.verified lim) r depth a b = proofIrrel r depth a b := by
+theorem proofIrrelGate_of (r : CoreFns) (depth : Nat) (a : Expr) :
+    proofIrrelGate (.verified lim) r depth a = proofIrrel r depth a := by
   simp [proofIrrelGate, CheckMode.verifiedChecks]
 
 /-- The cached K rescue. -/
@@ -387,7 +387,7 @@ theorem proofIrrelGate_of (r : CoreFns) (depth : Nat) (a b : Expr) :
             Expr.leafGuard fab major) then do
           let tfab ← r₀.infer true depth fab
           if ← r₀.defeq depth tmaj tfab then
-            if ← certAtI mode (proofIrrelI r₀ depth fab major) then
+            if ← certAtI mode (proofIrrelI r₀ depth major) then
               pure (ctorViewC fe fab)
             else pure (.stuck major)
           else pure (.stuck major)
@@ -464,8 +464,7 @@ variable {r : CoreFns} {d : Nat}
           r.inferIO depth (Expr.mkAppN (.const rl.ctor ust) (tmaj.getAppArgs.take cnP)) >>=
             fun tfab => r.defeq depth tmaj tfab >>= fun rd =>
             if rd then
-              proofIrrelGate cfg r depth
-                  (Expr.mkAppN (.const rl.ctor ust) (tmaj.getAppArgs.take cnP)) major >>=
+              proofIrrelGate cfg r depth major >>=
                 fun ok =>
                 if ok then pure (Expr.mkAppN (.const rl.ctor ust) (tmaj.getAppArgs.take cnP))
                 else pure major

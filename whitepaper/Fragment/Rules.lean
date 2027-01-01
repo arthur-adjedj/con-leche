@@ -651,15 +651,13 @@ inductive DefEq (env : Env) : List Expr → Expr → Expr → Prop where
       DefEq env (A₁ :: Γ) b₁ (app (b.liftN 1) (bvar 0)) →
       Infer env (A₁ :: Γ) b₁ t₁ → DefEq env (A₁ :: Γ) t₁ B →
       DefEq env Γ (lam A₁ b₁) b
-  /-- **Proof irrelevance** (`DefEq.proofIrrel`, `Rel.lean:452`): both
-  sides' inferred types have sort `Prop`.  **The two types are never
-  compared**: the model justifies that, because every proof denotes the
-  one point. -/
-  | proofIrrel {Γ : List Expr} {a ta tta b tb ttb : Expr} {u v : Level} :
+  /-- **Proof irrelevance** (`DefEq.proofIrrel`, `Rel.lean:445`): the
+  left side's inferred type has sort `Prop`.  **Nothing is asked of the
+  right side**: the model justifies that, because a proof denotes the
+  point, about which the claim of a definitional equality says nothing. -/
+  | proofIrrel {Γ : List Expr} {a ta tta b : Expr} {u : Level} :
       Infer env Γ a ta → Infer env Γ ta tta → Red env Γ tta (sort u) →
       LevelOracle.eq u .zero = true →
-      Infer env Γ b tb → Infer env Γ tb ttb → Red env Γ ttb (sort v) →
-      LevelOracle.eq v .zero = true →
       DefEq env Γ a b
   /-- **Lambda telescope congruence**: a pair of lambda telescopes
   compared level by level, the bodies' types compared only at the

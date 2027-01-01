@@ -102,8 +102,8 @@ theorem defeq_sound (m : EnvModel V env) (hin : RulesInputs m φ) :
   | _, _, _, .lams h => DefEq.lams_sound (defEqLams_sound m hin h)
   | _, _, _, .app hf ha => DefEq.app_sound (defeq_sound m hin hf) (defeq_sound m hin ha)
   | _, _, _, .proj h => DefEq.proj_sound (defeq_sound m hin h)
-  | _, _, _, .proofFast ha hb => DefEq.proofFast_sound m ha hb
-  | _, _, _, .proofIrrel hta htta hu hu0 _ _ _ _ =>
+  | _, _, _, .proofFast ha => DefEq.proofFast_sound m ha
+  | _, _, _, .proofIrrel hta htta hu hu0 =>
     DefEq.proofIrrel_sound (infer_sound m hin hta)
       (prop_pt_io m hin htta rfl (infer_sound m hin htta) hu (red_sound m hin hu)
         (ConLeche.Level.isEquiv_sound hu0 φ))

@@ -759,7 +759,7 @@ the recursor has indices). -/
   | _ => pure false
 
 /-- Twin of `proofIrrel`. -/
-@[specialize] def proofIrrelI (r : CoreFnsC) (depth : Nat) (a b : Expr) :
+@[specialize] def proofIrrelI (r : CoreFnsC) (depth : Nat) (a : Expr) :
     CheckCM Bool := do
   let ta ← r.infer true depth a
   let tta ← r.infer true depth ta
@@ -767,16 +767,7 @@ the recursor has indices). -/
   match wtta with
   | .sort uT => do
     let z ← pure .zero
-    let okA ← isEquivLM uT z
-    let tb ← r.infer true depth b
-    let ttb ← r.infer true depth tb
-    let wttb ← r.whnf depth ttb
-    match wttb with
-    | .sort vT => do
-      let z ← pure .zero
-      let okB ← isEquivLM vT z
-      pure (okA && okB)
-    | _ => pure false
+    isEquivLM uT z
   | _ => pure false
 
 /-- Twin of `propIrrel` (task #168): the hoisted `Prop`-branch test
@@ -786,7 +777,7 @@ run in both modes, so this body takes no `CheckMode` at all. -/
     CheckCM Bool := do
   if notProofFast fe.find? fe.findTable? a || notProofFast fe.find? fe.findTable? b then
     pure false
-  else if isProofFast fe.find? fe.findTable? a && isProofFast fe.find? fe.findTable? b then
+  else if isProofFast fe.find? fe.findTable? a || isProofFast fe.find? fe.findTable? b then
     pure true
   else
   let ta ← r.infer true depth a
@@ -795,16 +786,7 @@ run in both modes, so this body takes no `CheckMode` at all. -/
   match wtta with
   | .sort uT => do
     let z ← pure .zero
-    let okA ← isEquivLM uT z
-    let tb ← r.infer true depth b
-    let ttb ← r.infer true depth tb
-    let wttb ← r.whnf depth ttb
-    match wttb with
-    | .sort vT => do
-      let z ← pure .zero
-      let okB ← isEquivLM vT z
-      pure (okA && okB)
-    | _ => pure false
+    isEquivLM uT z
   | _ => pure false
 
 /-- Twin of `structEtaCertWith`. -/
@@ -1047,7 +1029,7 @@ major` where none does. -/
                   -- `.trusted`
                   let tfab ← r.infer true depth fab
                   if ← r.defeq depth tmaj tfab then
-                    if ← certAtI mode (proofIrrelI r depth fab major) then
+                    if ← certAtI mode (proofIrrelI r depth major) then
                       pure (ctorViewC fe fab)
                     else pure (.stuck major)
                   else pure (.stuck major)
@@ -1562,7 +1544,7 @@ alone until its arguments are there, at the head of a body (`body`) also where t
   else if ← structEtaCertI fe r depth a b then pure true
   else if ← structEtaCertI fe r depth b a then pure true
   else if ← structUnitCertI fe r depth a b then pure true
-  else proofIrrelI r depth a b
+  else proofIrrelI r depth a
 
 /-- Peel loop of `whnfAppI`: `t` is the raw (unsubstituted) lambda body
 after the binders consumed so far, their arguments the spine range

@@ -1001,7 +1001,7 @@ without a certificate, through the projections of the major.
   when it is installed; for any other, the sort is read off the family's
   type where the question is asked. A K rule and a family that is never
   a proposition fire with no check; every
-  #src("ConLeche/Kernel/Core.lean", 598, 606)[other rule] is the
+  #src("ConLeche/Kernel/Core.lean", 585, 593)[other rule] is the
   certified case, as in the fragment.
 ]
 

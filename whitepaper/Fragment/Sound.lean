@@ -43,8 +43,8 @@ The cases the paper dwells on, each its own lemma:
 * `Red.zeta_sound`, `Infer.letE_sound` — `let` by substitution: ζ is
   an identity at every environment (`interp_zeta`), and the type checks
   on the value are not used (`Infer.letE_sat` is what they give);
-* `DefEq.proofIrrel_sound` — proof irrelevance claims nothing: two
-  proofs are the point, and the claim is about non-proofs;
+* `DefEq.proofIrrel_sound` — proof irrelevance claims nothing: a
+  proof is the point, and the claim is about non-proofs;
 * `Infer.app_sound` — the application rule, where no Π-injectivity is
   needed.
 -/
@@ -2245,7 +2245,7 @@ theorem defeq_sound [LevelOracle] : ∀ {Γ : List Expr} {a b : Expr},
     DefEq.eta_sound (fun ρ hs _ _ => (infer_sound htb ρ hs).2) (red_sound hr) (defeq_sound hA)
       (defeq_sound hbody)
       (infer_sound ht₁) (defeq_sound htB)
-  | _, _, _, .proofIrrel hta htta hu hu0 _ _ _ _ =>
+  | _, _, _, .proofIrrel hta htta hu hu0 =>
     DefEq.proofIrrel_sound (infer_sound hta) (infer_sound htta) (red_sound hu) hu0
   | _, _, _, .lams h => DefEq.lams_sound (defeqLams_sound h)
 

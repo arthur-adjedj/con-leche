@@ -714,7 +714,7 @@ theorem majorToCtor_inv {r : CoreFns} {env : Env} {d : Nat} {recName : Name} {is
          (∃ tfab, r.inferIO d major' = .ok tfab ∧
            r.defeq d tmaj tfab = .ok true) ∧
          (cfg.mode.verifiedChecks = true →
-           proofIrrel r d major' major = .ok true)) ∨
+           proofIrrel r d major = .ok true)) ∨
         (∃ tbl, etaRescueTable? (env.findTable? T) rl.ctor cvj cvT caps = some tbl ∧
          tmaj.getAppArgs.length = tbl.numParams ∧
          ust.length = cvT.levelParams.length ∧
@@ -836,54 +836,41 @@ theorem iotaCertsFull_step_inv {r : CoreFns} {env : Env} {d : Nat}
   simp only [CheckM.guard_ok] at h
   exact h
 
-/-- Inversion of a successful proof-irrelevance certification: both
-types' sorts are `Prop`. -/
-theorem proofIrrel_inv {r : CoreFns} {d : Nat} {a b : Expr}
-    (h : proofIrrel r d a b = .ok true) :
-    ∃ ta sta uT tb stb vT,
+/-- Inversion of a successful proof-irrelevance certification: the
+type's sort is `Prop`. -/
+theorem proofIrrel_inv {r : CoreFns} {d : Nat} {a : Expr}
+    (h : proofIrrel r d a = .ok true) :
+    ∃ ta sta uT,
       r.inferIO d a = .ok ta ∧
       r.inferIO d ta = .ok sta ∧
       r.whnf d sta = .ok (.sort uT) ∧
-      Level.isEquiv uT .zero = true ∧
-      r.inferIO d b = .ok tb ∧
-      r.inferIO d tb = .ok stb ∧
-      r.whnf d stb = .ok (.sort vT) ∧
-      Level.isEquiv vT .zero = true := by
+      Level.isEquiv uT .zero = true := by
   simp only [proofIrrel, CheckM.bind_eq_ok] at h
   have ⟨ta, ha, sta, hsa, wa, hwa, h₁⟩ := h
   split at h₁
-  · simp only [CheckM.bind_eq_ok] at h₁
-    have ⟨tb, hb, stb, hsb, wb, hwb, h₂⟩ := h₁
-    split at h₂
-    · simp only [pure, Except.pure, Except.ok.injEq, Bool.and_eq_true] at h₂
-      exact ⟨ta, sta, _, tb, stb, _, ha, hsa, hwa, h₂.1, hb, hsb, hwb, h₂.2⟩
-    · exact nomatch h₂
+  · exact ⟨ta, sta, _, ha, hsa, hwa, Except.ok.inj h₁⟩
   · exact nomatch h₁
 
 /-- Inversion of a successful hoisted `Prop`-branch certification
-(task #168): either the fast "yes" arm fired — both sides'
-head-symbol readers say "proof" — or both types' sorts are `Prop` by
+(task #168): either the fast "yes" arm fired — one side's
+head-symbol reader says "proof" — or the sort of `a`'s type is `Prop` by
 the slow branch.  The fast "not a proof" arm only ever answers
 `false`, so it contributes nothing here.  Ungated since 2026-09-06:
 the arms run in both modes, so no mode conjunct survives. -/
 theorem propIrrel_inv {r : CoreFns} {env : Env} {d : Nat} {a b : Expr}
     (h : propIrrel r env d a b = .ok true) :
-    (isProofFast env.find? env.findTable? a = true ∧ isProofFast env.find? env.findTable? b = true) ∨
-    ∃ ta sta uT tb stb vT,
+    (isProofFast env.find? env.findTable? a = true ∨ isProofFast env.find? env.findTable? b = true) ∨
+    ∃ ta sta uT,
       r.inferIO d a = .ok ta ∧
       r.inferIO d ta = .ok sta ∧
       r.whnf d sta = .ok (.sort uT) ∧
-      Level.isEquiv uT .zero = true ∧
-      r.inferIO d b = .ok tb ∧
-      r.inferIO d tb = .ok stb ∧
-      r.whnf d stb = .ok (.sort vT) ∧
-      Level.isEquiv vT .zero = true := by
+      Level.isEquiv uT .zero = true := by
   unfold propIrrel at h
   split at h
   · exact nomatch h
   split at h
   · rename_i hc
-    simp only [Bool.and_eq_true] at hc
+    simp only [Bool.or_eq_true] at hc
     exact Or.inl hc
   · exact Or.inr (proofIrrel_inv h)
 

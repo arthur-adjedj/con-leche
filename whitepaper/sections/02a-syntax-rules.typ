@@ -87,7 +87,7 @@ together by inference rules: _reduction_ $Gamma tack e red e'$,
 _definitional equality_ $Gamma tack a equiv b$, and _inference_
 $Gamma tack e => T$.  A context $Gamma$ lists the variables in scope
 with their types.  The complete rule sets are
-#src("whitepaper/Fragment/Rules.lean", 56, 798)[one mutual inductive definition],
+#src("whitepaper/Fragment/Rules.lean", 56, 796)[one mutual inductive definition],
 #src("ConLeche/Rules/Rel.lean", 104, 108)[as in con-leche].
 
 *How to read them.*  The three relations describe what the checker
@@ -169,10 +169,10 @@ domain.  #src("whitepaper/Fragment/Rules.lean", 567, 575)[For Π-types] that is 
 
 Two lambdas are compared as two lambda telescopes, by an auxiliary
 relation $Gamma tack a eqlam b$. The checker
-#src("whitepaper/Fragment/Rules.lean", 701, 714)[descends level by level]
+#src("whitepaper/Fragment/Rules.lean", 699, 712)[descends level by level]
 while both bodies are lambdas, comparing the domains at each level
 (lam-outer). At the innermost level, where the descent stops,
-#src("whitepaper/Fragment/Rules.lean", 704, 709)[it also infers the types of the two bodies]
+#src("whitepaper/Fragment/Rules.lean", 702, 707)[it also infers the types of the two bodies]
 under the binder and compares them (lam). That comparison is a check
 the official kernel does not make. Such checks are typeset in one
 colour, #tax[like this], throughout the paper; a reader who ignores
@@ -199,7 +199,7 @@ compared with the lambda's, and the body is compared with $b$
 applied to the bound variable. As at the innermost level of
 lambda congruence, the type of the lambda's body is inferred and compared
 with the Π-type's body.  Two terms are
-#src("whitepaper/Fragment/Rules.lean", 654, 663)[equal by proof irrelevance] when both are proofs: each one's type has type
+#src("whitepaper/Fragment/Rules.lean", 654, 661)[equal by proof irrelevance] when one is a proof: its type has type
 $Sort u$ with $u$ oracle-equal to $0$.
 
 #rules(
@@ -212,16 +212,17 @@ $Sort u$ with $u$ oracle-equal to $0$.
 #rules(
   rule(name: "proof-irrel",
     $Gamma tack a => T_a => S_a red Sort u$, $u eq.dot 0$,
-    $Gamma tack b => T_b => S_b red Sort v$, $v eq.dot 0$,
     $Gamma tack a equiv b$),
 )
 
-*Proof irrelevance.*  The rule compares the sorts of the two types,
-and never the two types. The official kernel also compares $T_a$ with
-$T_b$, so that $a$ and $b$ are proofs of the same proposition. This
+*Proof irrelevance.*  The rule asks that $a$ be a proof, and nothing
+of $b$. The official kernel also compares the type of $b$ with $T_a$,
+so that $a$ and $b$ are proofs of the same proposition. This
 checker does not, and so accepts strictly more than the official kernel at this one
-site. The model justifies it (@sec:interp): every proof denotes the point, so two
-proofs of two propositions denote the same set.
+site. Where the two sides have one type, $b$ is a proof of $T_a$ as
+well. Where they do not, the rule claims nothing (@sec:claims): every
+proof denotes the point (@sec:interp), and the claim of an equality is
+about two sides that do not.
 
 The list has #src("whitepaper/Fragment/Rules.lean", 529, 546)[no transitivity rule], and
 #src("ConLeche/Rules/Rel.lean", 327, 348)[none can be added]\; @sec:claims
@@ -233,7 +234,7 @@ reductions: it reduces a side, then continues (red-l).
   are each sound alone into an unsound one. Free variables are
   #src("ConLeche/Rules/Rel.lean", 366, 372)[compared by index], not by
   the types they carry, and a
-  #src("ConLeche/Rules/Rel.lean", 430, 436)[fast path] equates two
+  #src("ConLeche/Rules/Rel.lean", 430, 435)[fast path] equates two
   terms whose heads' declared types say they are proofs. Chained, the
   two would equate any two variables: give each the type of a
   proposition, then compare the two proofs.
@@ -241,8 +242,8 @@ reductions: it reduces a side, then continues (red-l).
 
 === Inference <sec:infer>
 
-A variable's type is #src("whitepaper/Fragment/Rules.lean", 740, 748)[read off the context], and a sort
-#src("ConLeche/Rules/Rel.lean", 620, 636)[has the next sort]. The rules
+A variable's type is #src("whitepaper/Fragment/Rules.lean", 738, 746)[read off the context], and a sort
+#src("ConLeche/Rules/Rel.lean", 619, 635)[has the next sort]. The rules
 of this subsection are the checker's _full inference_. The checker
 also has a cheaper mode, `infer_only`, which skips some of their
 checks; @sec:io presents it.
@@ -252,7 +253,7 @@ checks; @sec:io presents it.
   rule(name: "sort", $Gamma tack Sort u => Sort (u + 1)$),
 )
 
-The two #src("whitepaper/Fragment/Rules.lean", 754, 771)[binder rules] are Lean's own.  For a
+The two #src("whitepaper/Fragment/Rules.lean", 752, 769)[binder rules] are Lean's own.  For a
 Π-type, the domain's type must reduce to a sort $Sort u$ and the
 body's type, under the domain, to a sort $Sort v$; the result is
 $Sort (imax(u, v))$.  For a lambda, the domain's type must reduce to
@@ -270,9 +271,9 @@ the sort of that type is not computed.
     $Gamma tack lambda x : A. thin b => forall x : A. thin B$),
 )
 
-An #src("whitepaper/Fragment/Rules.lean", 772, 781)[application infers the head's type], reduces it to a Π-type,
-infers the argument's type and #src("ConLeche/Rules/Rel.lean", 692, 696)[compares it with the domain].
-A #src("whitepaper/Fragment/Rules.lean", 782, 796)[let-expression] checks that its type has a
+An #src("whitepaper/Fragment/Rules.lean", 770, 779)[application infers the head's type], reduces it to a Π-type,
+infers the argument's type and #src("ConLeche/Rules/Rel.lean", 691, 695)[compares it with the domain].
+A #src("whitepaper/Fragment/Rules.lean", 780, 794)[let-expression] checks that its type has a
 sort and that its value's type agrees with it, as the official kernel does, and then
 infers the type of the body with the value substituted.
 
@@ -319,8 +320,8 @@ itself in place of the variable.
 
 #real[
   The checker substitutes the value in the same way, both when it
-  #src("ConLeche/Kernel/Core.lean", 1087, 1089)[reduces] and when it
-  #src("ConLeche/Kernel/Core.lean", 1306, 1311)[infers]\; it keeps no
+  #src("ConLeche/Kernel/Core.lean", 1074, 1076)[reduces] and when it
+  #src("ConLeche/Kernel/Core.lean", 1293, 1298)[infers]\; it keeps no
   variables bound to values.
   The official kernel opens the body at such a variable instead, which
   avoids copying the value when the body uses it many times; for

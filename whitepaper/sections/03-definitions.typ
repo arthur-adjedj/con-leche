@@ -48,10 +48,10 @@ of constants
 (#src("ConLeche/Kernel/Level.lean", 451, 464)[as in con-leche]).
 
 *The rules for constants.* A constant
-#src("whitepaper/Fragment/Rules.lean", 749, 753)[has its declared type] at the
+#src("whitepaper/Fragment/Rules.lean", 747, 751)[has its declared type] at the
 levels it is used at, and two constants of the same name
 #src("whitepaper/Fragment/Rules.lean", 563, 566)[are compared] through the level oracle
-(in con-leche: #src("ConLeche/Rules/Rel.lean", 630, 636)[inference]
+(in con-leche: #src("ConLeche/Rules/Rel.lean", 629, 635)[inference]
 and #src("ConLeche/Rules/Rel.lean", 373, 377)[equality]).
 
 #rules(

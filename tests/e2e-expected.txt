@@ -1043,11 +1043,18 @@
 # (type_checker.cpp:1202-1203, lean4lean TypeChecker.lean:855-856) and
 # REJECTS (verified: Lean v4.33.0 "(kernel) declaration type mismatch";
 # lean4lean throws a kernel exception).  con-leche's `proofIrrel` returns a
-# `Bool`, the `false` falls through, and the congruence accepts — with
-# AND without the pending proofIrrel common-type restriction.
+# `Bool`, the `false` falls through, and the congruence accepts.
+# (`proofIrrel` itself accepts the pair: it asks that one side be a proof
+# and compares no types.)
 # Expectation 0 records the CURRENT (divergent) verdict; it flips to 1
 # if the three-valued commit is ever threaded through `defeqStep`.
 0 irrel_commit.ndjson
+# irrel_onesided (proof irrelevance asks one side only to be a proof): a spine compared last to
+# first equates and memoises `h ≡ k`, proofs of two propositions that are not definitionally
+# equal, before the propositions are compared and fail.  The comparison around it still closes
+# by unfolding (good); the memoised pair must not help `⟨P, h⟩ ≡ ⟨Q, k⟩` (bad).
+0 irrel_onesided.ndjson
+1 irrel_onesided_bad.ndjson
 # natop_arg_order.ndjson: the divergence audit's D15 regression (DESIGN.md
 # "THE DIVERGENCE AUDIT") — `Nat.add o (slow 80000) = Nat.add (id o)
 # (slow 80000)` with `o` opaque: official's reduce_bin_nat_op never

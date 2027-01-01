@@ -311,32 +311,32 @@
 == ConLeche/Kernel/Env.lean#L55
     55  inductive CheckMode where
 
-== ConLeche/Kernel/Core.lean#L1134
-  1134  def whnfBody (r : CoreFns) (env : Env) : Nat → Expr → CheckM Expr :=
+== ConLeche/Kernel/Core.lean#L1121
+  1121  def whnfBody (r : CoreFns) (env : Env) : Nat → Expr → CheckM Expr :=
 
-== ConLeche/Kernel/Core.lean#L1804-L1822
-  1804    | .verdict v => pure v
-  1805    | .unknown a₁ b₁ =>
-  1806    if ← defeqProjPair cfg r env depth a₁ b₁ then pure true else
-  1807    -- the full `whnfCore` can only differ from the cheap one where the
-  1808    -- cheap mode left a projection stuck, which is then the spine head
-  1809    -- (`whnfCore` stops there); without one, the restart's test
-  1810    -- would find both sides unchanged, so it is skipped (cost only)
-  1811    if !a₁.headIsProj && !b₁.headIsProj then defeqStuck cfg r env depth a₁ b₁ else
-  1812    let a₂ ← r.whnfCore false depth a₁
-  1813    let b₂ ← r.whnfCore false depth b₁
-  1814    if a₂ == a₁ && b₂ == b₁ then defeqStuck cfg r env depth a₁ b₁
-  1815    else r.defeq depth a₂ b₂
-  1816  
-  1817  /-- **The definitional-equality body** (the official kernel's
-  1818  `is_def_eq_core`): the syntactic fast path, the constructor shortcut,
-  1819  then the lazy comparison (`defeqLazy`).
-  1820  
-  1821  **The constructor shortcut** generalises official `is_def_eq_core`'s
-  1822  eq-true clause (`type_checker.cpp:1093-1101`: the right side
+== ConLeche/Kernel/Core.lean#L1791-L1809
+  1791    | .verdict v => pure v
+  1792    | .unknown a₁ b₁ =>
+  1793    if ← defeqProjPair cfg r env depth a₁ b₁ then pure true else
+  1794    -- the full `whnfCore` can only differ from the cheap one where the
+  1795    -- cheap mode left a projection stuck, which is then the spine head
+  1796    -- (`whnfCore` stops there); without one, the restart's test
+  1797    -- would find both sides unchanged, so it is skipped (cost only)
+  1798    if !a₁.headIsProj && !b₁.headIsProj then defeqStuck cfg r env depth a₁ b₁ else
+  1799    let a₂ ← r.whnfCore false depth a₁
+  1800    let b₂ ← r.whnfCore false depth b₁
+  1801    if a₂ == a₁ && b₂ == b₁ then defeqStuck cfg r env depth a₁ b₁
+  1802    else r.defeq depth a₂ b₂
+  1803  
+  1804  /-- **The definitional-equality body** (the official kernel's
+  1805  `is_def_eq_core`): the syntactic fast path, the constructor shortcut,
+  1806  then the lazy comparison (`defeqLazy`).
+  1807  
+  1808  **The constructor shortcut** generalises official `is_def_eq_core`'s
+  1809  eq-true clause (`type_checker.cpp:1093-1101`: the right side
 
-== ConLeche/Kernel/Core.lean#L965
-   965  def recEtaCert (r : CoreFns) (env : Env) (depth : Nat) (a b : Expr) :
+== ConLeche/Kernel/Core.lean#L952
+   952  def recEtaCert (r : CoreFns) (env : Env) (depth : Nat) (a b : Expr) :
 
 == ConLeche/Kernel/Level.lean#L277
    277  def norm (l : Level) : CNF := NF.canon (normGo l none Memo.empty).1
@@ -371,8 +371,8 @@
    487      if c == stringOfListName && ofListOn env then some (strLitOfList s) else none
    488    | _, _ => none
 
-== ConLeche/Kernel/Core.lean#L1329
-  1329  def inferBodyIO (r : CoreFns) (env : Env) : Nat → Expr → CheckM Expr :=
+== ConLeche/Kernel/Core.lean#L1316
+  1316  def inferBodyIO (r : CoreFns) (env : Env) : Nat → Expr → CheckM Expr :=
 
 == ConLeche/Verify/Cached/BridgeC.lean#L515
    515  theorem checkDeclStepC_run {env : Env} (henv : EnvWF env) {pd : Declaration}
@@ -1027,18 +1027,18 @@
     68        (structProjBodies ms.declared.name p.nP c.2 c.1.type).bind fun bodies =>
     69          (blockTables p rest).map (⟨ms.declared.name, p.lps, p.nP, c.1.name, c.2, bodies⟩ :: ·)
 
-== ConLeche/Kernel/Core.lean#L1182-L1192
-  1182  def checkProjGuard (inf wh : Nat → Expr → CheckM Expr) (env : Env) (entry : ProjEntry)
-  1183      (us : List Level) : CheckM Unit :=
-  1184    match env.find? entry.structName with
-  1185    | some (.indInfo cvT caps) => do
-  1186      match ← projGuardSort wh cvT caps us with
-  1187      | none => pure ()
-  1188      | some guardSort =>
-  1189        match projGuardRows env.find? entry us with
-  1190        | some rows => checkGuardRows inf wh guardSort rows
-  1191        | none => throw (.invalid "projection from a propositional structure must be a proposition")
-  1192    | _ => throw (.invalid "projection from a propositional structure must be a proposition")
+== ConLeche/Kernel/Core.lean#L1169-L1179
+  1169  def checkProjGuard (inf wh : Nat → Expr → CheckM Expr) (env : Env) (entry : ProjEntry)
+  1170      (us : List Level) : CheckM Unit :=
+  1171    match env.find? entry.structName with
+  1172    | some (.indInfo cvT caps) => do
+  1173      match ← projGuardSort wh cvT caps us with
+  1174      | none => pure ()
+  1175      | some guardSort =>
+  1176        match projGuardRows env.find? entry us with
+  1177        | some rows => checkGuardRows inf wh guardSort rows
+  1178        | none => throw (.invalid "projection from a propositional structure must be a proposition")
+  1179    | _ => throw (.invalid "projection from a propositional structure must be a proposition")
 
 == ConLeche/Kernel/FEnv.lean#L203-L228
    203  structure FEnv where

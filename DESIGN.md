@@ -132413,3 +132413,29 @@ dump apart from its `toolchain`/`leanVersion`/`preludeFile` labels.  The naming 
 (`pins/README.md`, `NatOpPins.lean`): a dump is named after the first release that needs it,
 the newest one, before any release has it, after the latest nightly; a set no release ever
 needed is dropped when a newer nightly's replaces it.
+
+## One-sided proof irrelevance (2027-01-01, one-sided-proof-irrel, base master 80cb2127a)
+
+**Change.**  Proof irrelevance asks one side only to be a proof.  `proofIrrel r depth a` infers
+`a`'s type and that type's sort; `b`'s two inferences and its `whnf` go.  `propIrrel` refuses
+where either head-symbol reader says "not a proof" (unchanged), accepts where EITHER says "a
+proof" (before: both), and else runs the test on `a`.  The K rescue's certificate tests the major
+and no longer the fabrication: `Red.rescueK` only ever read the major's half.
+
+**Why it is sound.**  No new argument: `DefEqSem` claims an equality only at a valuation where
+neither side is the point, and `DefEq.proofIrrel_sound`/`proofFast_sound` already discarded every
+premise about `b`.  The rules `DefEq.proofIrrel` and `DefEq.proofFast` lose those premises.
+Every congruence re-establishes what it needs from the claim: two arguments of one non-point
+function lie in its domain (`eq_of_appliesTo`), so they are both the point or neither; a
+λ-body comparison compares the bodies' types at the innermost level.
+
+**The order of a spine and the memo.**  `defeqSpine` compares arguments last to first, so a
+pair can be compared whose types are not definitionally equal.  Such a pair of proofs succeeds and
+stays in `defeqC`.  The claim holds of that verdict as of any other, and the memo's invariant
+(`ModeMemosOK.defeqC`) is that an entry is the verdict of a pure run, which the claim is about.
+The relation has no `trans`, and the memo takes no transitive closure: with either, `h ≡ b` for
+an arbitrary `b` would be unsound.
+
+**`DefEq.forallE_inv`** survives: it needs that the side the rule names is not a `∀`.
+
+**Fixtures.**  `irrel_onesided` (0), `irrel_onesided_bad` (1).

@@ -29,27 +29,23 @@ variable {Tot : Prop} {G : CoreFns} {env : Env} {r₀ : CoreFnsC}
 /-- The hoisted `Prop`-branch test (task #168): the fast arms are the
 same pure reads on both sides (`mkFEnv_find_fun`). -/
 theorem propIrrelC_spec (ih : SSimC Tot cfg eager env G r₀) {d : Nat} {a b : Expr} {s₀ : CState}
-    (hs : CSOK cfg eager env s₀) (hwa : Expr.WScoped d a) (hwb : Expr.WScoped d b)
+    (hs : CSOK cfg eager env s₀) (hwa : Expr.WScoped d a)
     (hG : Tot → Answers (propIrrel G env d a b)) :
     ⦃fun s => s = s₀⦄ propIrrelI (mkFEnv env) r₀ d a b
     ⦃fun v s' => CSOK cfg eager env s' ∧ propIrrel G env d a b = .ok v;
         FailsOnly Tot⦄ := by
   sym only [conleche_grind, propIrrel, mkFEnv_find_fun, mkFEnv_findTable_fun] =>
-    vcgen [propIrrelI.eq_def, ih.inferIO, ih.whnf, isEquivLM_spec (env := env)] <;>
-      -- the pure side is nine binds deep, one `CheckM.ok_bind` generation each
-      finish (gen := 12)
+    vcgen [propIrrelI.eq_def, ih.inferIO, ih.whnf, isEquivLM_spec (env := env)] <;> finish
 
 /-- `proofIrrelI` simulates its pure original. -/
-theorem proofIrrelC_spec (ih : SSimC Tot cfg eager env G r₀) {d : Nat} {a b : Expr} {s₀ : CState}
-    (hs : CSOK cfg eager env s₀) (hwa : Expr.WScoped d a) (hwb : Expr.WScoped d b)
-    (hG : Tot → Answers (proofIrrel G d a b)) :
-    ⦃fun s => s = s₀⦄ proofIrrelI r₀ d a b
-    ⦃fun v s' => CSOK cfg eager env s' ∧ proofIrrel G d a b = .ok v; FailsOnly Tot⦄
+theorem proofIrrelC_spec (ih : SSimC Tot cfg eager env G r₀) {d : Nat} {a : Expr} {s₀ : CState}
+    (hs : CSOK cfg eager env s₀) (hwa : Expr.WScoped d a)
+    (hG : Tot → Answers (proofIrrel G d a)) :
+    ⦃fun s => s = s₀⦄ proofIrrelI r₀ d a
+    ⦃fun v s' => CSOK cfg eager env s' ∧ proofIrrel G d a = .ok v; FailsOnly Tot⦄
         := by
   sym only [conleche_grind, proofIrrel] =>
-    vcgen [proofIrrelI.eq_def, ih.inferIO, ih.whnf, isEquivLM_spec (env := env)] <;>
-      -- the pure side is nine binds deep, one `CheckM.ok_bind` generation each
-      finish (gen := 12)
+    vcgen [proofIrrelI.eq_def, ih.inferIO, ih.whnf, isEquivLM_spec (env := env)] <;> finish
 
 end Walks
 

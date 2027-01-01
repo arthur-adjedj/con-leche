@@ -674,11 +674,9 @@ private theorem defeqSpine_shift (_henv : EnvWF env)
     | false => rfl
 
 private theorem proofIrrel_shift (_henv : EnvWF env)
-    (ih : ShiftClaims r) {p d : Nat} (hpd : p ≤ d) {a b : Expr}
-    (hwa : WScoped d a) (hwb : WScoped d b) :
-    proofIrrel r (d + 1) (shiftFrom p a)
-        (shiftFrom p b) =
-      proofIrrel r d a b := by
+    (ih : ShiftClaims r) {p d : Nat} (hpd : p ≤ d) {a : Expr}
+    (hwa : WScoped d a) :
+    proofIrrel r (d + 1) (shiftFrom p a) = proofIrrel r d a := by
   simp only [proofIrrel]
   refine bind_congr _ (ih.inferIO hpd hwa) ?_
   intro ta hta
@@ -689,17 +687,6 @@ private theorem proofIrrel_shift (_henv : EnvWF env)
   refine bind_congr _ (ih.whnf hpd hwtta) ?_
   intro w _
   cases w <;> try rfl
-  case fvar => rw [shiftFrom_fvar]
-  case sort u =>
-  refine bind_congr _ (ih.inferIO hpd hwb) ?_
-  intro tb htb
-  have hwtb : WScoped d tb := ih.wsIO htb hwb
-  refine bind_congr _ (ih.inferIO hpd hwtb) ?_
-  intro ttb httb
-  have hwttb : WScoped d ttb := ih.wsIO httb hwtb
-  refine bind_congr _ (ih.whnf hpd hwttb) ?_
-  intro w' _
-  cases w' <;> try rfl
   case fvar => rw [shiftFrom_fvar]
 
 private theorem structEtaCertWith_shift (henv : EnvWF env)
@@ -1081,7 +1068,7 @@ head symbols only, which the shift preserves (`notProofFast_shiftFrom`);
 the slow branch is `proofIrrel_shift`'s `Prop` branch. -/
 private theorem propIrrel_shift (_henv : EnvWF env)
     (ih : ShiftClaims r) {p d : Nat} (hpd : p ≤ d) {a b : Expr}
-    (hwa : WScoped d a) (hwb : WScoped d b) :
+    (hwa : WScoped d a) :
     propIrrel r env (d + 1) (shiftFrom p a)
         (shiftFrom p b) =
       propIrrel r env d a b := by
@@ -1097,17 +1084,6 @@ private theorem propIrrel_shift (_henv : EnvWF env)
   refine bind_congr _ (ih.whnf hpd hwtta) ?_
   intro w _
   cases w <;> try rfl
-  case fvar => rw [shiftFrom_fvar]
-  case sort u =>
-  refine bind_congr _ (ih.inferIO hpd hwb) ?_
-  intro tb htb
-  have hwtb : WScoped d tb := ih.wsIO htb hwb
-  refine bind_congr _ (ih.inferIO hpd hwtb) ?_
-  intro ttb httb
-  have hwttb : WScoped d ttb := ih.wsIO httb hwtb
-  refine bind_congr _ (ih.whnf hpd hwttb) ?_
-  intro w' _
-  cases w' <;> try rfl
   case fvar => rw [shiftFrom_fvar]
 
 /-- The projection fire's arity check reads the spine's length only. -/
@@ -1188,7 +1164,7 @@ private theorem majorToCtor_shift (henv : EnvWF env)
             -- `mode.verifiedChecks`; the gate itself shifts trivially
             -- (`ite_congr'`, both arms unconditionally `rfl`/`proofIrrel_shift`).
             refine bind_rel_eq _
-                (ite_congr' (fun _ => proofIrrel_shift henv ih hpd hwfab hwmaj)
+                (ite_congr' (fun _ => proofIrrel_shift henv ih hpd hwmaj)
                   (fun _ => rfl)) ?_
             intro bb _
             exact ite_rel _ (fun _ => rfl) (fun _ => rfl)
@@ -1724,7 +1700,7 @@ private theorem stuckIrrel_shift (henv : EnvWF env)
   refine bind_congr_eq (structUnitCert_shift henv ih hpd hwa hwb) ?_
   intro b₅ _
   refine ite_congr' (fun _ => rfl) (fun _ => ?_)
-  exact proofIrrel_shift henv ih hpd hwa hwb
+  exact proofIrrel_shift henv ih hpd hwa
 
 private theorem whnf_step (henv : EnvWF env)
     (ih : ShiftClaims r) : ExprShift (whnfBody cfg r env) := by
@@ -2820,7 +2796,7 @@ private theorem defeqLazy_shift (henv : EnvWF env)
   | some v => rfl
   | none =>
   dsimp only
-  refine bind_congr_eq (propIrrel_shift henv ih hpd hwa hwb) ?_
+  refine bind_congr_eq (propIrrel_shift henv ih hpd hwa) ?_
   rintro rpi -
   refine ite_congr' (fun _ => rfl) (fun _ => ?_)
   refine bind_congr _ (ih.whnfCore hpd hwa) ?_

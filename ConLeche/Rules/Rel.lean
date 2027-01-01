@@ -272,8 +272,8 @@ inductive Red (env : Env) : Nat → Expr → Expr → Prop where
   major's io-inferred, head-normalised type, scope-guarded, type-checked against the
   major's type (official's check; it decides whether the rescue fires; its two `tf`
   premises are not needed for consistency, `Red.rescueK_sound` reads neither, task #552),
-  and equated to the major by proof irrelevance.  The last four premises are the major's half of that
-  `proofIrrel` run: its io type's io sort reduces to `Prop`, so the
+  and equated to the major by proof irrelevance.  The last four premises are that
+  `proofIrrel` run on the major: its io type's io sort reduces to `Prop`, so the
   major is a proof — the point at every valuation, about which a
   reduction claims nothing (task #342 L18). -/
   | rescueK {d : Nat} {major tm tmaj fab tf tp ttp : Expr} {v : Level} {recName : Name}
@@ -428,24 +428,23 @@ inductive DefEq (env : Env) : Nat → Expr → Expr → Prop where
       DefEq env (d + 1) t₁ (B.instantiate1 (.fvar d ty₁)) →
       DefEq env d (.lam ty₁ body₁) b
   /-- **The `isProofFast` yes-arm** (`propIrrel`, `Kernel/Core.lean`):
-  both heads' stored data say "a proposition at every valuation"
-  (`prf_of_isProofFast`). -/
+  one head's stored data say "a proposition at every valuation"
+  (`prf_of_isProofFast`); at the right-hand side's head, with `symm`. -/
   | proofFast {d : Nat} {a b : Expr} :
       isProofFast env.find? env.findTable? a = true →
-        isProofFast env.find? env.findTable? b = true →
       DefEq env d a b
   /-- **Proof irrelevance** (`propIrrel`'s slow arm, `Kernel/Core.lean`,
-  and `proofIrrel`'s `Prop` arm): both sides' io-inferred types have
-  io-inferred sort `Prop`, as official `is_def_eq_proof_irrel`.  The
-  two types are never compared — every proof is the point.  At the io
+  and `proofIrrel`): `a`'s io-inferred type has io-inferred sort `Prop`.
+  Nothing is asked of `b`.  Where the two sides have one type, `b` is a
+  proof of the same proposition; where they do not, the rule relates a
+  proof to an arbitrary term, and claims nothing (`DefEqSem` is about two
+  sides that are not the point).  At the io
   grade the hereditary claim needs the type's syntactic sort: a ∀ whose
   sort is `Prop` has a body whose sort is `Prop` (the fragment's
   `eq_pt_of_IORel_prop`). -/
-  | proofIrrel {d : Nat} {a ta tta b tb ttb : Expr} {u v : Level} :
+  | proofIrrel {d : Nat} {a ta tta b : Expr} {u : Level} :
       Infer env .io d a ta → Infer env .io d ta tta →
       Red env d tta (.sort u) → Level.isEquiv u .zero = true →
-      Infer env .io d b tb → Infer env .io d tb ttb →
-      Red env d ttb (.sort v) → Level.isEquiv v .zero = true →
       DefEq env d a b
   /-- **Structure η** (`structEtaCert` → `structEtaCertWith`,
   `Kernel/Core.lean`): `a` is a fully applied constructor of an

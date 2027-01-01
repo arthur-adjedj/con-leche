@@ -107,9 +107,9 @@ private theorem defEq_piPair : ∀ {d : Nat} {a b : Expr}, DefEq env d a b → P
   | _, _, _, .app _ _ => trivial
   | _, _, _, .proj _ => trivial
   | _, _, _, .eta .. => trivial
-  | _, a, _, .proofFast hp _ => by
+  | _, a, _, .proofFast hp => by
     cases a <;> first | trivial | simp [isProofFast, proofPW, headProofPW, PropWhen.isProp] at hp
-  | _, a, _, .proofIrrel h₁ h₂ h₃ h₄ .. => by
+  | _, a, _, .proofIrrel h₁ h₂ h₃ h₄ => by
     cases a <;> first | trivial | exact (forallE_not_proof h₁ h₂ h₃ h₄).elim
   | _, a, _, .structEta _ _ hfn .. => by
     cases a <;> first | trivial | exact absurd hfn (IsRigid.not_const (e := .forallE _ _) trivial)

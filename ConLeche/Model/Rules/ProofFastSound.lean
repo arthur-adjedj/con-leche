@@ -496,10 +496,9 @@ theorem prf_of_isProofFast {env : Env} (m : EnvModel V env) {d : Nat} {a : Expr}
   obtain ⟨pw, hpw, hprop⟩ := ConLeche.isProofFast_inv env.find? env.findTable? h
   exact prf_core m _ a (Nat.lt_succ_self _) hfa hσ hwa hpw hprop
 
-/-- Both sides are the point: vacuous at the conditional motive. -/
+/-- The left side is the point: vacuous at the conditional motive. -/
 theorem DefEq.proofFast_sound {env : Env} (m : EnvModel V env) {d : Nat} {a b : Expr}
-    (ha : ConLeche.isProofFast env.find? env.findTable? a = true)
-    (_hb : ConLeche.isProofFast env.find? env.findTable? b = true) :
+    (ha : ConLeche.isProofFast env.find? env.findTable? a = true) :
     DefEqSem m.M φ d a b := fun hfa _ σ hσa _ hwa _ hna _ =>
   absurd (prf_of_isProofFast m ha hfa σ hσa hwa) hna
 

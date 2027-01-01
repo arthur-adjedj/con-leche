@@ -271,28 +271,19 @@ def iotaIndexOk (r : CoreFns) (env : Env) (depth : Nat) (mI rP cnP : Nat)
     | some residual => defEqList r env depth (residual.getAppArgs.drop cnP) idx
     | none => pure false
 
-/-- Proof irrelevance certification: both sides' types' *sorts* are
-`Prop`.  In the model everything inhabiting a proposition is the proof
-point, so any two such terms are equal — no common-type check is needed: soundness holds
-without it, and the check-first discipline (every subterm is
-checked before definitional equality compares it; congruence compares
-argument pairs only after the earlier arguments matched) makes a
-heterogeneous comparison unreachable, so the official kernel's check is
-implied (see DESIGN.md, design-review triage). -/
-def proofIrrel (r : CoreFns) (depth : Nat) (a b : Expr) :
+/-- Proof irrelevance certification: the sort of `a`'s type is `Prop`, so
+`a` is a proof.  Nothing is asked of the other side of the comparison: where
+the two sides have one type, it is a proof of the same proposition.  Where
+they do not (a spine compared last to first), the comparison claims nothing:
+the claim of a definitional equality is about two sides that are not the
+proof point (`DefEqSem`, `ConLeche/Model/Rules/Motive.lean`), and `a` is. -/
+def proofIrrel (r : CoreFns) (depth : Nat) (a : Expr) :
     CheckM Bool := do
   -- task #172 B4: every inference here is at the io grade (official's
   -- is_def_eq_proof_irrel runs infer_type — always infer_only)
   let ta ← r.inferIO depth a
   match ← r.whnf depth (← r.inferIO depth ta) with
-  | .sort uT =>
-    let okA := Level.isEquiv uT .zero
-    let tb ← r.inferIO depth b
-    match ← r.whnf depth (← r.inferIO depth tb) with
-    | .sort vT =>
-      let okB := Level.isEquiv vT .zero
-      pure (okA && okB)
-    | _ => pure false
+  | .sort uT => pure (Level.isEquiv uT .zero)
   | _ => pure false
 
 /-- **The hoisted proof-irrelevance test** (task #168, Option U):
@@ -311,17 +302,20 @@ shortcut outright (`notProofFast`, `ConLeche/Kernel/PropRead.lean`).
 Refusing is always sound — the P row is stated at `.ok true` — and the
 arm's obligation is *agreement* with the slow path, recorded by the
 landing census (DESIGN.md, task #168: 0 disagreements in 7.5 M calls).
-The **"yes" arm** (`isProofFast` on both sides → `true`) is
+The **"yes" arm** (`isProofFast` on either side → `true`) is
 justified by the squash regime, stage 3 of the same design
 (`prf_of_isProofFast`, `ConLeche/Model/Rules/ProofFastSound.lean`), which the
 verified mode's `DefEq.proofFast` rule consumes; the trusted mode is unverified and
-inherits the arm without a row, as it inherits every other body. -/
+inherits the arm without a row, as it inherits every other body.
+
+Where both readers are silent, only `a`'s type and its sort are inferred
+(`proofIrrel`). -/
 def propIrrel (r : CoreFns) (env : Env) (depth : Nat) (a b : Expr) :
     CheckM Bool := do
   if notProofFast env.find? env.findTable? a || notProofFast env.find? env.findTable? b then
     pure false
-  else if isProofFast env.find? env.findTable? a && isProofFast env.find? env.findTable? b then
-    -- the yes arm (task #168 stage 3): both heads' data say
+  else if isProofFast env.find? env.findTable? a || isProofFast env.find? env.findTable? b then
+    -- the yes arm (task #168 stage 3): one head's data say
     -- "a proposition at every valuation" — justified by the squash
     -- regime (`prf_of_isProofFast`, `ConLeche/Model/Rules/ProofFastSound.lean`)
     pure true
@@ -329,14 +323,7 @@ def propIrrel (r : CoreFns) (env : Env) (depth : Nat) (a b : Expr) :
   -- task #172 B4: every inference here is at the io grade
   let ta ← r.inferIO depth a
   match ← r.whnf depth (← r.inferIO depth ta) with
-  | .sort uT =>
-    let okA := Level.isEquiv uT .zero
-    let tb ← r.inferIO depth b
-    match ← r.whnf depth (← r.inferIO depth tb) with
-    | .sort vT =>
-      let okB := Level.isEquiv vT .zero
-      pure (okA && okB)
-    | _ => pure false
+  | .sort uT => pure (Level.isEquiv uT .zero)
   | _ => pure false
 
 /-- The structure-eta certificate against the weak-head-normal type
@@ -668,14 +655,14 @@ def majorToCtor (r : CoreFns) (env : Env) (depth : Nat)
                   -- against the major's `Eq a b` forces `a ≡ b`;
                   -- arena bad/098_ruleKbad fires at `Eq.rec.{3,3}`
                   -- without it).  `proofIrrel` makes the major a
-                  -- proof (in the model both sides are the point).
+                  -- proof (in the model it is the point).
                   if ← r.defeq depth tmaj (← r.inferIO depth fab) then
                     -- Task #342 (r1): the K check's proof-irrelevance half
                     -- is a certificate family (official stops at the type
                     -- check above) — gated off at the trusted mode, as
                     -- `certAtI mode (proofIrrelI ...)` gates its cached twin
                     -- (`ConLeche/Cached/CoreC.lean`).
-                    if ← (if cfg.mode.verifiedChecks then proofIrrel r depth fab major
+                    if ← (if cfg.mode.verifiedChecks then proofIrrel r depth major
                         else pure true) then
                       pure fab
                     else pure major
@@ -984,7 +971,7 @@ def stuckIrrel (r : CoreFns) (env : Env) (depth : Nat) (a b : Expr) :
   else if ← structEtaCert r env depth a b then pure true
   else if ← structEtaCert r env depth b a then pure true
   else if ← structUnitCert r env depth a b then pure true
-  else proofIrrel r depth a b
+  else proofIrrel r depth a
 
 /-- **The structural projection's check** (task #175 W6): the redex
 `proj_i (C p⃗ x⃗)` fires only where `C`'s stored type has the spine's

@@ -945,16 +945,16 @@ results.
 
 The checker reduces terms to weak-head normal form and uses reduction to
 compare terms for definitional equality. `whnfCore` performs β, ζ, ι,
-projection and quotient reduction; [`whnf`](https://github.com/leanprover/con-leche/blob/master/ConLeche/Kernel/Core.lean#L1134)
+projection and quotient reduction; [`whnf`](https://github.com/leanprover/con-leche/blob/master/ConLeche/Kernel/Core.lean#L1121)
 also unfolds definitions and reduces supported `Nat` operations on literals.
 Theorems are opaque: reduction never unfolds their values.
 
-[Definitional equality](https://github.com/leanprover/con-leche/blob/master/ConLeche/Kernel/Core.lean#L1804-L1822)
+[Definitional equality](https://github.com/leanprover/con-leche/blob/master/ConLeche/Kernel/Core.lean#L1791-L1809)
 uses lazy unfolding, function and structure η, proof irrelevance, and the
 inductive type's flags for unit-likeness and K-like reduction. A recursor of a
 K-like or η type, applied to fewer arguments than its major premise needs, is
 η-expanded and ι-reduced
-([`recEtaCert`](https://github.com/leanprover/con-leche/blob/master/ConLeche/Kernel/Core.lean#L965)). It tries easy
+([`recEtaCert`](https://github.com/leanprover/con-leche/blob/master/ConLeche/Kernel/Core.lean#L952)). It tries easy
 cases and proof irrelevance before head-normalizing the terms. For certain
 fully applied constructors of non-propositional types, it can head-normalize
 the other term immediately to compare constructor heads.
@@ -1047,7 +1047,7 @@ says the same of its argument.
 ### Type inference
 
 The checker uses full inference for a declaration's own terms and
-[infer-only inference](https://github.com/leanprover/con-leche/blob/master/ConLeche/Kernel/Core.lean#L1329)
+[infer-only inference](https://github.com/leanprover/con-leche/blob/master/ConLeche/Kernel/Core.lean#L1316)
 for terms encountered during reduction and equality checking. Infer-only
 inference skips checks on application arguments, lambda domains, and
 let-expression types and values. Verified mode also compares the types of
@@ -1796,7 +1796,7 @@ structure-like member, or, where the record declares flags, of a member with
 Lean's kernel instead computes projection types from the constructor type when
 needed. For a projection from a propositional structure, the checker verifies
 the required proposition restrictions at the use, rather than storing them
-([`checkProjGuard`](https://github.com/leanprover/con-leche/blob/master/ConLeche/Kernel/Core.lean#L1182-L1192)).
+([`checkProjGuard`](https://github.com/leanprover/con-leche/blob/master/ConLeche/Kernel/Core.lean#L1169-L1179)).
 
 ### Lookup indexes and omitted values
 
@@ -1848,6 +1848,8 @@ ConLeche uses the following conversion and elimination rules:
   can be zero, can have a large eliminator; the released kernel gives it a
   small eliminator. For a `Prop` family, each field must be a proof or a
   result index; otherwise each field's sort must be at most the result sort.
+* Proof irrelevance asks that one side be a proof, and infers no type of the
+  other side; the official kernel also compares the types of the two sides.
 * When proof irrelevance does not establish equality, the checker continues
   the comparison; the official kernel can stop with failure.
 * Opaque theorems and the order of recursor reduction can make conversion
@@ -1980,7 +1982,7 @@ Verified mode performs checks that the soundness proof uses and the official
 kernel does not make:
 
 * It checks the full-grade types of opened bodies in lambda comparisons and
-  η, the type of the reduct at the η of a partially applied recursor, and proof irrelevance between the major and the constructor application
+  η, the type of the reduct at the η of a partially applied recursor, and that the major is a proof
   in K-like rescues (§3).
 * It performs three additional checks in the inductive installer:
   * For a `Type` block, the fields of each constructor's positivity normal

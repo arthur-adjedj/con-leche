@@ -15,7 +15,7 @@ field of a structure value `e`. For every inductive type with one
 constructor and no index the checker stores #src("ConLeche/Kernel/Install.lean", 63, 70)[a
 projection table], the fields' types read off the constructor. The
 real checker #src("ConLeche/Rules/Rel.lean", 200, 215)[reduces a projection of a
-constructor application to that field] and #src("ConLeche/Rules/Rel.lean", 702, 710)[infers its type from
+constructor application to that field] and #src("ConLeche/Rules/Rel.lean", 701, 709)[infers its type from
 the table]\; in the model a structure value is the tagged tuple of
 @sec:ext-eta and a projection reads a component, which
 #src("ConLeche/Model/Inductives/Projection.lean", 230, 237)[the
@@ -81,8 +81,8 @@ checker never unfolds a theorem or an opaque: #src("ConLeche/Rules/Rel.lean", 14
 unfolds].]
 
 #left-out[Structure η and unit-likeness][The checker has
-#src("ConLeche/Rules/Rel.lean", 458, 461)[structure η] and
-#src("ConLeche/Rules/Rel.lean", 483, 490)[unit-likeness] as Lean has them;
+#src("ConLeche/Rules/Rel.lean", 457, 460)[structure η] and
+#src("ConLeche/Rules/Rel.lean", 482, 489)[unit-likeness] as Lean has them;
 @sec:ext-eta and @sec:ext-unit derive both from extensionality.]
 
 #left-out[Recursors on stuck structure values][A recursor whose major
@@ -139,10 +139,10 @@ literals. In place of a satisfied context, the claims ask that
 
 *Six relations, and a mode index.* Beside reduction,
 definitional equality and inference the real description has three
-more: #src("ConLeche/Rules/Rel.lean", 789, 798)[the certification of an argument spine against
+more: #src("ConLeche/Rules/Rel.lean", 788, 797)[the certification of an argument spine against
 a binder telescope] (the certified case of $iota$),
-#src("ConLeche/Rules/Rel.lean", 800, 805)[pairwise definitional equality], and
-#src("ConLeche/Rules/Rel.lean", 578, 617)[the congruence of two lambda telescopes]
+#src("ConLeche/Rules/Rel.lean", 799, 804)[pairwise definitional equality], and
+#src("ConLeche/Rules/Rel.lean", 577, 616)[the congruence of two lambda telescopes]
 (@sec:tax). A rule with a premise about a list or a telescope needs a
 relation of its own in a mutual block; the paper inlines them into the
 rules that use them. Inference also carries a

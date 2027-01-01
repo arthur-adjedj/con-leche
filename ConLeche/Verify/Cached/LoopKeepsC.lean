@@ -337,7 +337,7 @@ theorem iotaIndexOkI_keeps (d mI rP cnP ty margs idx) :
 theorem defeqSpineI_keeps (d a b) : Keeps S (defeqSpineI r d a b) := by
   vcgen [defeqSpineI, isEquivListLM_keeps S, defEqListI_keeps h]
 
-theorem proofIrrelI_keeps (d a b) : Keeps S (proofIrrelI r d a b) := by
+theorem proofIrrelI_keeps (d a) : Keeps S (proofIrrelI r d a) := by
   vcgen [proofIrrelI, h.infer, h.whnf, isEquivLM_keeps S]
 
 theorem propIrrelI_keeps (d a b) : Keeps S (propIrrelI fe r d a b) := by

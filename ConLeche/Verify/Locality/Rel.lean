@@ -162,20 +162,12 @@ theorem iotaIndexOk_rel (mI rP cnP : Nat) {tyCtor : Expr} {margs idx : List Expr
     exact defEqList_rel K d _ _
       (res_drop (res_getAppArgs (res_piResidual ht hm hp)) cnP) hi
 
-theorem proofIrrel_rel {a b : Expr} (ha : Sc N a) (hb : Sc N b) :
-    Rel TT (proofIrrel r₂ d a b) (proofIrrel r₁ d a b) := by
+theorem proofIrrel_rel {a : Expr} (ha : Sc N a) :
+    Rel TT (proofIrrel r₂ d a) (proofIrrel r₁ d a) := by
   unfold proofIrrel
   refine Rel.bind (K.inferIO d ha) fun ta hta => Rel.bind (K.inferIO d hta) fun tt htt =>
     Rel.bind (K.whnf d htt) fun w _ => ?_
-  cases w with
-  | sort uT =>
-    refine Rel.bind (K.inferIO d hb) fun tb htb =>
-      Rel.bind (K.inferIO d htb) fun tt' htt' => Rel.bind (K.whnf d htt') fun w' _ => ?_
-    cases w' with
-    | sort vT =>
-      exact Rel.ok trivial
-    | _ => exact Rel.ok trivial
-  | _ => exact Rel.ok trivial
+  cases w <;> exact Rel.ok trivial
 
 theorem propIrrel_rel (hx : Agree N env₁ env₂) {a b : Expr} (ha : Sc N a) (hb : Sc N b) :
     Rel TT (propIrrel r₂ env₂ d a b) (propIrrel r₁ env₁ d a b) := by
@@ -184,15 +176,7 @@ theorem propIrrel_rel (hx : Agree N env₁ env₂) {a b : Expr} (ha : Sc N a) (h
   refine Rel.ite (fun _ => Rel.ok trivial) fun _ => Rel.ite (fun _ => Rel.ok trivial) fun _ => ?_
   refine Rel.bind (K.inferIO d ha) fun ta hta => Rel.bind (K.inferIO d hta) fun tt htt =>
     Rel.bind (K.whnf d htt) fun w _ => ?_
-  cases w with
-  | sort uT =>
-    refine Rel.bind (K.inferIO d hb) fun tb htb =>
-      Rel.bind (K.inferIO d htb) fun tt' htt' => Rel.bind (K.whnf d htt') fun w' _ => ?_
-    cases w' with
-    | sort vT =>
-      exact Rel.ok trivial
-    | _ => exact Rel.ok trivial
-  | _ => exact Rel.ok trivial
+  cases w <;> exact Rel.ok trivial
 
 theorem structEtaCertWith_rel (hx : Agree N env₁ env₂) {a b wtb : Expr} (ha : Sc N a)
     (hb : Sc N b) (hw : Sc N wtb) :

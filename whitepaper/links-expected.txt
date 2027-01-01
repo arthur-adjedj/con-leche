@@ -72,8 +72,8 @@
 == ConLeche/Rules/Rel.lean#L349
    349  inductive DefEq (env : Env) : Nat → Expr → Expr → Prop where
 
-== ConLeche/Rules/Rel.lean#L620
-   620  inductive Infer (env : Env) : Grade → Nat → Expr → Expr → Prop where
+== ConLeche/Rules/Rel.lean#L619
+   619  inductive Infer (env : Env) : Grade → Nat → Expr → Expr → Prop where
 
 == whitepaper/Fragment/Interp.lean#L139-L146
    139  noncomputable def interp (M : Name → List Nat → V) (φ : Name → Nat) : (Nat → V) → Expr → V
@@ -230,7 +230,7 @@
 == ConLeche/Verify/Level.lean#L1507
   1507  theorem isEquiv_iff {l r : Level} : isEquiv l r = true ↔ ∀ φ, eval φ l = eval φ r := by
 
-== whitepaper/Fragment/Rules.lean#L56-L798
+== whitepaper/Fragment/Rules.lean#L56-L796
     56  mutual
     57  
     58  /-- **Reduction**: the head steps of the checker's `whnf`, chained. -/
@@ -829,151 +829,149 @@
    651        DefEq env (A₁ :: Γ) b₁ (app (b.liftN 1) (bvar 0)) →
    652        Infer env (A₁ :: Γ) b₁ t₁ → DefEq env (A₁ :: Γ) t₁ B →
    653        DefEq env Γ (lam A₁ b₁) b
-   654    /-- **Proof irrelevance** (`DefEq.proofIrrel`, `Rel.lean:452`): both
-   655    sides' inferred types have sort `Prop`.  **The two types are never
-   656    compared**: the model justifies that, because every proof denotes the
-   657    one point. -/
-   658    | proofIrrel {Γ : List Expr} {a ta tta b tb ttb : Expr} {u v : Level} :
+   654    /-- **Proof irrelevance** (`DefEq.proofIrrel`, `Rel.lean:445`): the
+   655    left side's inferred type has sort `Prop`.  **Nothing is asked of the
+   656    right side**: the model justifies that, because a proof denotes the
+   657    point, about which the claim of a definitional equality says nothing. -/
+   658    | proofIrrel {Γ : List Expr} {a ta tta b : Expr} {u : Level} :
    659        Infer env Γ a ta → Infer env Γ ta tta → Red env Γ tta (sort u) →
    660        LevelOracle.eq u .zero = true →
-   661        Infer env Γ b tb → Infer env Γ tb ttb → Red env Γ ttb (sort v) →
-   662        LevelOracle.eq v .zero = true →
-   663        DefEq env Γ a b
-   664    /-- **Lambda telescope congruence**: a pair of lambda telescopes
-   665    compared level by level, the bodies' types compared only at the
-   666    innermost level (`DefEqLams`).  The checker's two-lambda arm skips the
-   667    bodies' types exactly when both opened bodies are syntactically lambdas. -/
-   668    | lams {Γ : List Expr} {a b : Expr} : DefEqLams env Γ a b → DefEq env Γ a b
-   669  
-   670  /-- **Lambda telescope congruence, typed at the innermost level only**.
-   671  Two lambda telescopes are compared level by level: the domains
-   672  at every level, the bodies' types only where the comparison stops
-   673  descending through two lambdas.
-   674  
-   675  *Why the outer levels need no type comparison.*  Syntactically: the
-   676  type of `fun x : A => fun y : B => c` is `∀ x : A, ∀ y : B, T` where
-   677  `T` is `c`'s type, so for two telescopes compared with equal domains,
-   678  each outer level's bodies' types are `∀`s over the domain the next
-   679  level compares, with the next level's bodies' types as codomains; equal
-   680  innermost bodies' types give equal bodies' types at every level, by
-   681  `∀`-congruence.  Semantically (`Sound.lean`, `DefEqLams.outer_sound`):
-   682  the type comparison is what makes lambda congruence's claim
-   683  **unconditional** — `DefEq`'s claim says nothing where a side is the
-   684  point, and two bodies in one type are both the point or neither — and
-   685  an unconditional equality of the bodies at every value of the variable
-   686  is an equality of the lambdas, with no type at all.  So the claim of this
-   687  relation, `LamsSem`, is unconditional, and it propagates outward
-   688  through any number of levels.
-   689  
-   690  *Unequal depth, and reduction between levels.*  The descent continues
-   691  only through two **syntactic** lambdas (`outer`'s premise is this relation
-   692  itself, which has no reduction rule).  Where one body is not a lambda — the
-   693  comparison ends in η, or in any other rule, possibly after δ or whnf
-   694  steps — that level is the innermost one (`inner`), and its bodies'
-   695  types are inferred and compared at the full grade.  A δ or whnf step
-   696  between levels therefore resets the accounting: the δ-witness `d :=
-   697  fun x => (fun h => h) n` (`Probe.lean`, `lam_congr_sorts_unsound`)
-   698  puts the reduction inside `inner`'s untyped premise `DefEq … b₁ b₂`,
-   699  where the type comparison is still required.  Syntactically equal
-   700  lambdas (`refl`) are equal outright. -/
-   701  inductive DefEqLams (env : Env) : List Expr → Expr → Expr → Prop where
-   702    /-- Syntactically equal sides (the checker's `a == b` fast path). -/
-   703    | refl {Γ : List Expr} {a : Expr} : DefEqLams env Γ a a
-   704    /-- The innermost level: `DefEq.lam`'s premises — domains, bodies,
-   705    and the bodies' inferred types. -/
-   706    | inner {Γ : List Expr} {A₁ b₁ A₂ b₂ t₁ t₂ : Expr} :
-   707        DefEq env Γ A₁ A₂ → DefEq env (A₂ :: Γ) b₁ b₂ →
-   708        Infer env (A₂ :: Γ) b₁ t₁ → Infer env (A₂ :: Γ) b₂ t₂ → DefEq env (A₂ :: Γ) t₁ t₂ →
-   709        DefEqLams env Γ (lam A₁ b₁) (lam A₂ b₂)
-   710    /-- An outer level: the domains, and the bodies by this relation —
-   711    no inference, no type comparison. -/
-   712    | outer {Γ : List Expr} {A₁ b₁ A₂ b₂ : Expr} :
-   713        DefEq env Γ A₁ A₂ → DefEqLams env (A₂ :: Γ) b₁ b₂ →
-   714        DefEqLams env Γ (lam A₁ b₁) (lam A₂ b₂)
-   715  
-   716  /-- **Comparison at a known type**: `a` and `b` are both
-   717  members of `T` — the caller knows it, the relation does not check it —
-   718  and the checker calls them definitionally equal.  Its claim is
-   719  unconditional (`DefEqInSem`): a type's members are all the point or
-   720  none, so the point needs no exception.  A lambda against a lambda, or against
-   721  anything by η, is compared through the `∀` the type reduces to, at
-   722  its body: the lambdas' domains are that `∀`'s (a graph in a function space
-   723  has its domain), and the bodies lie in its fibres — no inference, no
-   724  comparison of domains or of bodies' types. -/
-   725  inductive DefEqIn (env : Env) : List Expr → Expr → Expr → Expr → Prop where
-   726    /-- Any definitional equality, read at the common type. -/
-   727    | of {Γ : List Expr} {T a b : Expr} : DefEq env Γ a b → DefEqIn env Γ T a b
-   728    /-- Symmetry. -/
-   729    | symm {Γ : List Expr} {T a b : Expr} : DefEqIn env Γ T a b → DefEqIn env Γ T b a
-   730    /-- Lambda congruence at a `∀`: the bodies at its body. -/
-   731    | lam {Γ : List Expr} {T D E A₁ b₁ A₂ b₂ : Expr} :
-   732        Red env Γ T (pi D E) → DefEqIn env (A₂ :: Γ) E b₁ b₂ →
-   733        DefEqIn env Γ T (lam A₁ b₁) (lam A₂ b₂)
-   734    /-- η at a `∀`: the lambda's body against `b` applied, at its body. -/
-   735    | eta {Γ : List Expr} {T D E A₁ b₁ b : Expr} :
-   736        Red env Γ T (pi D E) → DefEqIn env (A₁ :: Γ) E b₁ (app (b.liftN 1) (bvar 0)) →
-   737        DefEqIn env Γ T (lam A₁ b₁) b
-   738  
-   739  /-- **Type inference.** -/
-   740  inductive Infer (env : Env) : List Expr → Expr → Expr → Prop where
-   741    /-- A bound variable's type is its context entry, lifted over the
-   742    binders in between (`Infer.fvar`, `Rel.lean:555`; the real checker
-   743    reads the type off the free variable). -/
-   744    | bvar {Γ : List Expr} {i : Nat} {A : Expr} :
-   745        Γ[i]? = some A → Infer env Γ (bvar i) (A.liftN (i + 1))
-   746    /-- `Sort u : Sort (u + 1)` (`Infer.sort`, `Rel.lean:551`). -/
-   747    | sort {Γ : List Expr} {u : Level} :
-   748        Infer env Γ (sort u) (sort (.succ u))
-   749    /-- A stored constant at the right number of levels has its
-   750    declared type, instantiated (`Infer.const`, `Rel.lean:559`). -/
-   751    | const {Γ : List Expr} {c : Name} {ls : List Level} {ci : ConstInfo} :
-   752        env.find? c = some ci → ls.length = ci.lparams.length →
-   753        Infer env Γ (const c ls) (ci.type.instL ci.lparams ls)
-   754    /-- **`∀`-formation** (`Infer.forallE`, `Rel.lean:576`): the domain's
-   755    type reduces to a sort `u`, the body's type (under the domain)
-   756    reduces to a sort `v`, the result is `Sort (imax u v)`.  Nothing is
-   757    checked beyond Lean's own rule. -/
-   758    | pi {Γ : List Expr} {A B s t : Expr} {u v : Level} :
-   759        Infer env Γ A s → Red env Γ s (sort u) →
-   760        Infer env (A :: Γ) B t → Red env (A :: Γ) t (sort v) →
-   761        Infer env Γ (pi A B) (sort (.imax u v))
-   762    /-- **Lambda** (`Infer.lam`, `Rel.lean:589`): the domain's type reduces to
-   763    a sort, the body is inferred under the domain, and the result is the
-   764    `∀` of the body's type — Lean's own rule.  The body's type's sort is
-   765    not computed: an inferred type is a type (`InferSem`), which is all
-   766    the `∀`'s invariant asks of it, and the body's value is read by the
-   767    interpretation, not by its sort. -/
-   768    | lam {Γ : List Expr} {A b s bt : Expr} {u : Level} :
-   769        Infer env Γ A s → Red env Γ s (sort u) →
-   770        Infer env (A :: Γ) b bt →
-   771        Infer env Γ (lam A b) (pi A bt)
-   772    /-- **Application** (`Infer.app`, `Rel.lean:617`): the head's type
-   773    reduces to a `∀`, and the argument's inferred type is definitionally
-   774    equal to its domain.  This is where a syntactic proof would need
-   775    Π-injectivity and the semantic one does not: the `∀` the head's type
-   776    reduces to *is* a function space, and membership in it is what the
-   777    model needs (`Sound.lean`, `infer_sound`'s `app` case). -/
-   778    | app {Γ : List Expr} {f a tf A B ta : Expr} :
-   779        Infer env Γ f tf → Red env Γ tf (pi A B) →
-   780        Infer env Γ a ta → DefEq env Γ ta A →
-   781        Infer env Γ (app f a) (B.inst a)
-   782    /-- **`let`, by substitution** (official `infer_let`
-   783    with the body instantiated rather than opened at a let-variable, as
-   784    the checker does): the type's type reduces to a
-   785    sort, the value's inferred type is definitionally equal to the type,
-   786    and the result is the inferred type of the body with the value
-   787    substituted.  The two checks on the value are Lean's (they reject
-   788    `let x : T := v; b` with `v : T` false even where the body ignores
-   789    `x`); the soundness proof does not use them (`Sound.lean`,
-   790    `Infer.letE_sound`), because `interp` reads no type and the body is
-   791    inferred at the value itself. -/
-   792    | letE {Γ : List Expr} {T v b s tv B : Expr} {u : Level} :
-   793        Infer env Γ T s → Red env Γ s (sort u) →
-   794        Infer env Γ v tv → DefEq env Γ tv T →
-   795        Infer env Γ (b.inst v) B →
-   796        Infer env Γ (letE T v b) B
-   797  
-   798  end
+   661        DefEq env Γ a b
+   662    /-- **Lambda telescope congruence**: a pair of lambda telescopes
+   663    compared level by level, the bodies' types compared only at the
+   664    innermost level (`DefEqLams`).  The checker's two-lambda arm skips the
+   665    bodies' types exactly when both opened bodies are syntactically lambdas. -/
+   666    | lams {Γ : List Expr} {a b : Expr} : DefEqLams env Γ a b → DefEq env Γ a b
+   667  
+   668  /-- **Lambda telescope congruence, typed at the innermost level only**.
+   669  Two lambda telescopes are compared level by level: the domains
+   670  at every level, the bodies' types only where the comparison stops
+   671  descending through two lambdas.
+   672  
+   673  *Why the outer levels need no type comparison.*  Syntactically: the
+   674  type of `fun x : A => fun y : B => c` is `∀ x : A, ∀ y : B, T` where
+   675  `T` is `c`'s type, so for two telescopes compared with equal domains,
+   676  each outer level's bodies' types are `∀`s over the domain the next
+   677  level compares, with the next level's bodies' types as codomains; equal
+   678  innermost bodies' types give equal bodies' types at every level, by
+   679  `∀`-congruence.  Semantically (`Sound.lean`, `DefEqLams.outer_sound`):
+   680  the type comparison is what makes lambda congruence's claim
+   681  **unconditional** — `DefEq`'s claim says nothing where a side is the
+   682  point, and two bodies in one type are both the point or neither — and
+   683  an unconditional equality of the bodies at every value of the variable
+   684  is an equality of the lambdas, with no type at all.  So the claim of this
+   685  relation, `LamsSem`, is unconditional, and it propagates outward
+   686  through any number of levels.
+   687  
+   688  *Unequal depth, and reduction between levels.*  The descent continues
+   689  only through two **syntactic** lambdas (`outer`'s premise is this relation
+   690  itself, which has no reduction rule).  Where one body is not a lambda — the
+   691  comparison ends in η, or in any other rule, possibly after δ or whnf
+   692  steps — that level is the innermost one (`inner`), and its bodies'
+   693  types are inferred and compared at the full grade.  A δ or whnf step
+   694  between levels therefore resets the accounting: the δ-witness `d :=
+   695  fun x => (fun h => h) n` (`Probe.lean`, `lam_congr_sorts_unsound`)
+   696  puts the reduction inside `inner`'s untyped premise `DefEq … b₁ b₂`,
+   697  where the type comparison is still required.  Syntactically equal
+   698  lambdas (`refl`) are equal outright. -/
+   699  inductive DefEqLams (env : Env) : List Expr → Expr → Expr → Prop where
+   700    /-- Syntactically equal sides (the checker's `a == b` fast path). -/
+   701    | refl {Γ : List Expr} {a : Expr} : DefEqLams env Γ a a
+   702    /-- The innermost level: `DefEq.lam`'s premises — domains, bodies,
+   703    and the bodies' inferred types. -/
+   704    | inner {Γ : List Expr} {A₁ b₁ A₂ b₂ t₁ t₂ : Expr} :
+   705        DefEq env Γ A₁ A₂ → DefEq env (A₂ :: Γ) b₁ b₂ →
+   706        Infer env (A₂ :: Γ) b₁ t₁ → Infer env (A₂ :: Γ) b₂ t₂ → DefEq env (A₂ :: Γ) t₁ t₂ →
+   707        DefEqLams env Γ (lam A₁ b₁) (lam A₂ b₂)
+   708    /-- An outer level: the domains, and the bodies by this relation —
+   709    no inference, no type comparison. -/
+   710    | outer {Γ : List Expr} {A₁ b₁ A₂ b₂ : Expr} :
+   711        DefEq env Γ A₁ A₂ → DefEqLams env (A₂ :: Γ) b₁ b₂ →
+   712        DefEqLams env Γ (lam A₁ b₁) (lam A₂ b₂)
+   713  
+   714  /-- **Comparison at a known type**: `a` and `b` are both
+   715  members of `T` — the caller knows it, the relation does not check it —
+   716  and the checker calls them definitionally equal.  Its claim is
+   717  unconditional (`DefEqInSem`): a type's members are all the point or
+   718  none, so the point needs no exception.  A lambda against a lambda, or against
+   719  anything by η, is compared through the `∀` the type reduces to, at
+   720  its body: the lambdas' domains are that `∀`'s (a graph in a function space
+   721  has its domain), and the bodies lie in its fibres — no inference, no
+   722  comparison of domains or of bodies' types. -/
+   723  inductive DefEqIn (env : Env) : List Expr → Expr → Expr → Expr → Prop where
+   724    /-- Any definitional equality, read at the common type. -/
+   725    | of {Γ : List Expr} {T a b : Expr} : DefEq env Γ a b → DefEqIn env Γ T a b
+   726    /-- Symmetry. -/
+   727    | symm {Γ : List Expr} {T a b : Expr} : DefEqIn env Γ T a b → DefEqIn env Γ T b a
+   728    /-- Lambda congruence at a `∀`: the bodies at its body. -/
+   729    | lam {Γ : List Expr} {T D E A₁ b₁ A₂ b₂ : Expr} :
+   730        Red env Γ T (pi D E) → DefEqIn env (A₂ :: Γ) E b₁ b₂ →
+   731        DefEqIn env Γ T (lam A₁ b₁) (lam A₂ b₂)
+   732    /-- η at a `∀`: the lambda's body against `b` applied, at its body. -/
+   733    | eta {Γ : List Expr} {T D E A₁ b₁ b : Expr} :
+   734        Red env Γ T (pi D E) → DefEqIn env (A₁ :: Γ) E b₁ (app (b.liftN 1) (bvar 0)) →
+   735        DefEqIn env Γ T (lam A₁ b₁) b
+   736  
+   737  /-- **Type inference.** -/
+   738  inductive Infer (env : Env) : List Expr → Expr → Expr → Prop where
+   739    /-- A bound variable's type is its context entry, lifted over the
+   740    binders in between (`Infer.fvar`, `Rel.lean:555`; the real checker
+   741    reads the type off the free variable). -/
+   742    | bvar {Γ : List Expr} {i : Nat} {A : Expr} :
+   743        Γ[i]? = some A → Infer env Γ (bvar i) (A.liftN (i + 1))
+   744    /-- `Sort u : Sort (u + 1)` (`Infer.sort`, `Rel.lean:551`). -/
+   745    | sort {Γ : List Expr} {u : Level} :
+   746        Infer env Γ (sort u) (sort (.succ u))
+   747    /-- A stored constant at the right number of levels has its
+   748    declared type, instantiated (`Infer.const`, `Rel.lean:559`). -/
+   749    | const {Γ : List Expr} {c : Name} {ls : List Level} {ci : ConstInfo} :
+   750        env.find? c = some ci → ls.length = ci.lparams.length →
+   751        Infer env Γ (const c ls) (ci.type.instL ci.lparams ls)
+   752    /-- **`∀`-formation** (`Infer.forallE`, `Rel.lean:576`): the domain's
+   753    type reduces to a sort `u`, the body's type (under the domain)
+   754    reduces to a sort `v`, the result is `Sort (imax u v)`.  Nothing is
+   755    checked beyond Lean's own rule. -/
+   756    | pi {Γ : List Expr} {A B s t : Expr} {u v : Level} :
+   757        Infer env Γ A s → Red env Γ s (sort u) →
+   758        Infer env (A :: Γ) B t → Red env (A :: Γ) t (sort v) →
+   759        Infer env Γ (pi A B) (sort (.imax u v))
+   760    /-- **Lambda** (`Infer.lam`, `Rel.lean:589`): the domain's type reduces to
+   761    a sort, the body is inferred under the domain, and the result is the
+   762    `∀` of the body's type — Lean's own rule.  The body's type's sort is
+   763    not computed: an inferred type is a type (`InferSem`), which is all
+   764    the `∀`'s invariant asks of it, and the body's value is read by the
+   765    interpretation, not by its sort. -/
+   766    | lam {Γ : List Expr} {A b s bt : Expr} {u : Level} :
+   767        Infer env Γ A s → Red env Γ s (sort u) →
+   768        Infer env (A :: Γ) b bt →
+   769        Infer env Γ (lam A b) (pi A bt)
+   770    /-- **Application** (`Infer.app`, `Rel.lean:617`): the head's type
+   771    reduces to a `∀`, and the argument's inferred type is definitionally
+   772    equal to its domain.  This is where a syntactic proof would need
+   773    Π-injectivity and the semantic one does not: the `∀` the head's type
+   774    reduces to *is* a function space, and membership in it is what the
+   775    model needs (`Sound.lean`, `infer_sound`'s `app` case). -/
+   776    | app {Γ : List Expr} {f a tf A B ta : Expr} :
+   777        Infer env Γ f tf → Red env Γ tf (pi A B) →
+   778        Infer env Γ a ta → DefEq env Γ ta A →
+   779        Infer env Γ (app f a) (B.inst a)
+   780    /-- **`let`, by substitution** (official `infer_let`
+   781    with the body instantiated rather than opened at a let-variable, as
+   782    the checker does): the type's type reduces to a
+   783    sort, the value's inferred type is definitionally equal to the type,
+   784    and the result is the inferred type of the body with the value
+   785    substituted.  The two checks on the value are Lean's (they reject
+   786    `let x : T := v; b` with `v : T` false even where the body ignores
+   787    `x`); the soundness proof does not use them (`Sound.lean`,
+   788    `Infer.letE_sound`), because `interp` reads no type and the body is
+   789    inferred at the value itself. -/
+   790    | letE {Γ : List Expr} {T v b s tv B : Expr} {u : Level} :
+   791        Infer env Γ T s → Red env Γ s (sort u) →
+   792        Infer env Γ v tv → DefEq env Γ tv T →
+   793        Infer env Γ (b.inst v) B →
+   794        Infer env Γ (letE T v b) B
+   795  
+   796  end
 
 == ConLeche/Rules/Rel.lean#L104-L108
    104  mutual
@@ -1075,29 +1073,29 @@
    574        DefEq env Γ A₁ A₂ → DefEq env (A₂ :: Γ) B₁ B₂ →
    575        DefEq env Γ (pi A₁ B₁) (pi A₂ B₂)
 
-== whitepaper/Fragment/Rules.lean#L701-L714
-   701  inductive DefEqLams (env : Env) : List Expr → Expr → Expr → Prop where
-   702    /-- Syntactically equal sides (the checker's `a == b` fast path). -/
-   703    | refl {Γ : List Expr} {a : Expr} : DefEqLams env Γ a a
-   704    /-- The innermost level: `DefEq.lam`'s premises — domains, bodies,
-   705    and the bodies' inferred types. -/
-   706    | inner {Γ : List Expr} {A₁ b₁ A₂ b₂ t₁ t₂ : Expr} :
-   707        DefEq env Γ A₁ A₂ → DefEq env (A₂ :: Γ) b₁ b₂ →
-   708        Infer env (A₂ :: Γ) b₁ t₁ → Infer env (A₂ :: Γ) b₂ t₂ → DefEq env (A₂ :: Γ) t₁ t₂ →
-   709        DefEqLams env Γ (lam A₁ b₁) (lam A₂ b₂)
-   710    /-- An outer level: the domains, and the bodies by this relation —
-   711    no inference, no type comparison. -/
-   712    | outer {Γ : List Expr} {A₁ b₁ A₂ b₂ : Expr} :
-   713        DefEq env Γ A₁ A₂ → DefEqLams env (A₂ :: Γ) b₁ b₂ →
-   714        DefEqLams env Γ (lam A₁ b₁) (lam A₂ b₂)
+== whitepaper/Fragment/Rules.lean#L699-L712
+   699  inductive DefEqLams (env : Env) : List Expr → Expr → Expr → Prop where
+   700    /-- Syntactically equal sides (the checker's `a == b` fast path). -/
+   701    | refl {Γ : List Expr} {a : Expr} : DefEqLams env Γ a a
+   702    /-- The innermost level: `DefEq.lam`'s premises — domains, bodies,
+   703    and the bodies' inferred types. -/
+   704    | inner {Γ : List Expr} {A₁ b₁ A₂ b₂ t₁ t₂ : Expr} :
+   705        DefEq env Γ A₁ A₂ → DefEq env (A₂ :: Γ) b₁ b₂ →
+   706        Infer env (A₂ :: Γ) b₁ t₁ → Infer env (A₂ :: Γ) b₂ t₂ → DefEq env (A₂ :: Γ) t₁ t₂ →
+   707        DefEqLams env Γ (lam A₁ b₁) (lam A₂ b₂)
+   708    /-- An outer level: the domains, and the bodies by this relation —
+   709    no inference, no type comparison. -/
+   710    | outer {Γ : List Expr} {A₁ b₁ A₂ b₂ : Expr} :
+   711        DefEq env Γ A₁ A₂ → DefEqLams env (A₂ :: Γ) b₁ b₂ →
+   712        DefEqLams env Γ (lam A₁ b₁) (lam A₂ b₂)
 
-== whitepaper/Fragment/Rules.lean#L704-L709
-   704    /-- The innermost level: `DefEq.lam`'s premises — domains, bodies,
-   705    and the bodies' inferred types. -/
-   706    | inner {Γ : List Expr} {A₁ b₁ A₂ b₂ t₁ t₂ : Expr} :
-   707        DefEq env Γ A₁ A₂ → DefEq env (A₂ :: Γ) b₁ b₂ →
-   708        Infer env (A₂ :: Γ) b₁ t₁ → Infer env (A₂ :: Γ) b₂ t₂ → DefEq env (A₂ :: Γ) t₁ t₂ →
-   709        DefEqLams env Γ (lam A₁ b₁) (lam A₂ b₂)
+== whitepaper/Fragment/Rules.lean#L702-L707
+   702    /-- The innermost level: `DefEq.lam`'s premises — domains, bodies,
+   703    and the bodies' inferred types. -/
+   704    | inner {Γ : List Expr} {A₁ b₁ A₂ b₂ t₁ t₂ : Expr} :
+   705        DefEq env Γ A₁ A₂ → DefEq env (A₂ :: Γ) b₁ b₂ →
+   706        Infer env (A₂ :: Γ) b₁ t₁ → Infer env (A₂ :: Γ) b₂ t₂ → DefEq env (A₂ :: Γ) t₁ t₂ →
+   707        DefEqLams env Γ (lam A₁ b₁) (lam A₂ b₂)
 
 == whitepaper/Fragment/Rules.lean#L640-L653
    640    /-- **η** (`DefEq.eta`, `Rel.lean:430`): a lambda against a term `b`
@@ -1115,17 +1113,15 @@
    652        Infer env (A₁ :: Γ) b₁ t₁ → DefEq env (A₁ :: Γ) t₁ B →
    653        DefEq env Γ (lam A₁ b₁) b
 
-== whitepaper/Fragment/Rules.lean#L654-L663
-   654    /-- **Proof irrelevance** (`DefEq.proofIrrel`, `Rel.lean:452`): both
-   655    sides' inferred types have sort `Prop`.  **The two types are never
-   656    compared**: the model justifies that, because every proof denotes the
-   657    one point. -/
-   658    | proofIrrel {Γ : List Expr} {a ta tta b tb ttb : Expr} {u v : Level} :
+== whitepaper/Fragment/Rules.lean#L654-L661
+   654    /-- **Proof irrelevance** (`DefEq.proofIrrel`, `Rel.lean:445`): the
+   655    left side's inferred type has sort `Prop`.  **Nothing is asked of the
+   656    right side**: the model justifies that, because a proof denotes the
+   657    point, about which the claim of a definitional equality says nothing. -/
+   658    | proofIrrel {Γ : List Expr} {a ta tta b : Expr} {u : Level} :
    659        Infer env Γ a ta → Infer env Γ ta tta → Red env Γ tta (sort u) →
    660        LevelOracle.eq u .zero = true →
-   661        Infer env Γ b tb → Infer env Γ tb ttb → Red env Γ ttb (sort v) →
-   662        LevelOracle.eq v .zero = true →
-   663        DefEq env Γ a b
+   661        DefEq env Γ a b
 
 == whitepaper/Fragment/Rules.lean#L529-L546
    529  /-- **Definitional equality**: the verdict `true` of the checker's
@@ -1180,113 +1176,112 @@
    371    | fvar {d i : Nat} {ty₁ ty₂ : Expr} :
    372        DefEq env d (.fvar i ty₁) (.fvar i ty₂)
 
-== ConLeche/Rules/Rel.lean#L430-L436
+== ConLeche/Rules/Rel.lean#L430-L435
    430    /-- **The `isProofFast` yes-arm** (`propIrrel`, `Kernel/Core.lean`):
-   431    both heads' stored data say "a proposition at every valuation"
-   432    (`prf_of_isProofFast`). -/
+   431    one head's stored data say "a proposition at every valuation"
+   432    (`prf_of_isProofFast`); at the right-hand side's head, with `symm`. -/
    433    | proofFast {d : Nat} {a b : Expr} :
    434        isProofFast env.find? env.findTable? a = true →
-   435          isProofFast env.find? env.findTable? b = true →
-   436        DefEq env d a b
+   435        DefEq env d a b
 
-== whitepaper/Fragment/Rules.lean#L740-L748
-   740  inductive Infer (env : Env) : List Expr → Expr → Expr → Prop where
-   741    /-- A bound variable's type is its context entry, lifted over the
-   742    binders in between (`Infer.fvar`, `Rel.lean:555`; the real checker
-   743    reads the type off the free variable). -/
-   744    | bvar {Γ : List Expr} {i : Nat} {A : Expr} :
-   745        Γ[i]? = some A → Infer env Γ (bvar i) (A.liftN (i + 1))
-   746    /-- `Sort u : Sort (u + 1)` (`Infer.sort`, `Rel.lean:551`). -/
-   747    | sort {Γ : List Expr} {u : Level} :
-   748        Infer env Γ (sort u) (sort (.succ u))
+== whitepaper/Fragment/Rules.lean#L738-L746
+   738  inductive Infer (env : Env) : List Expr → Expr → Expr → Prop where
+   739    /-- A bound variable's type is its context entry, lifted over the
+   740    binders in between (`Infer.fvar`, `Rel.lean:555`; the real checker
+   741    reads the type off the free variable). -/
+   742    | bvar {Γ : List Expr} {i : Nat} {A : Expr} :
+   743        Γ[i]? = some A → Infer env Γ (bvar i) (A.liftN (i + 1))
+   744    /-- `Sort u : Sort (u + 1)` (`Infer.sort`, `Rel.lean:551`). -/
+   745    | sort {Γ : List Expr} {u : Level} :
+   746        Infer env Γ (sort u) (sort (.succ u))
 
-== ConLeche/Rules/Rel.lean#L620-L636
-   620  inductive Infer (env : Env) : Grade → Nat → Expr → Expr → Prop where
-   621    /-- `Core.lean:1114` / `:1294`. -/
-   622    | sort {g : Grade} {d : Nat} {u : Level} :
-   623        Infer env g d (.sort u) (.sort (.succ u))
-   624    /-- `Kernel/Core.lean` / `:1295-1297`: an opened variable's stored
-   625    type, at the leaf scope check. -/
-   626    | fvar {g : Grade} {d idx : Nat} {ty : Expr} :
-   627        idx < d → Infer env g d (.fvar idx ty) ty
-   628    /-- `Kernel/Core.lean` / `:1298-1309`: a stored constant at the right
-   629    level arity. -/
-   630    | const {g : Grade} {d : Nat} {n : Name} {us : List Level}
-   631        {ci : ConstantInfo} :
-   632        env.find? n = some ci →
-   633        us.length = ci.toConstantVal.levelParams.length →
-   634        Infer env g d (.const n us)
-   635          (ci.toConstantVal.type.instantiateLevelParams
-   636            ci.toConstantVal.levelParams us)
+== ConLeche/Rules/Rel.lean#L619-L635
+   619  inductive Infer (env : Env) : Grade → Nat → Expr → Expr → Prop where
+   620    /-- `Core.lean:1114` / `:1294`. -/
+   621    | sort {g : Grade} {d : Nat} {u : Level} :
+   622        Infer env g d (.sort u) (.sort (.succ u))
+   623    /-- `Kernel/Core.lean` / `:1295-1297`: an opened variable's stored
+   624    type, at the leaf scope check. -/
+   625    | fvar {g : Grade} {d idx : Nat} {ty : Expr} :
+   626        idx < d → Infer env g d (.fvar idx ty) ty
+   627    /-- `Kernel/Core.lean` / `:1298-1309`: a stored constant at the right
+   628    level arity. -/
+   629    | const {g : Grade} {d : Nat} {n : Name} {us : List Level}
+   630        {ci : ConstantInfo} :
+   631        env.find? n = some ci →
+   632        us.length = ci.toConstantVal.levelParams.length →
+   633        Infer env g d (.const n us)
+   634          (ci.toConstantVal.type.instantiateLevelParams
+   635            ci.toConstantVal.levelParams us)
 
-== whitepaper/Fragment/Rules.lean#L754-L771
-   754    /-- **`∀`-formation** (`Infer.forallE`, `Rel.lean:576`): the domain's
-   755    type reduces to a sort `u`, the body's type (under the domain)
-   756    reduces to a sort `v`, the result is `Sort (imax u v)`.  Nothing is
-   757    checked beyond Lean's own rule. -/
-   758    | pi {Γ : List Expr} {A B s t : Expr} {u v : Level} :
-   759        Infer env Γ A s → Red env Γ s (sort u) →
-   760        Infer env (A :: Γ) B t → Red env (A :: Γ) t (sort v) →
-   761        Infer env Γ (pi A B) (sort (.imax u v))
-   762    /-- **Lambda** (`Infer.lam`, `Rel.lean:589`): the domain's type reduces to
-   763    a sort, the body is inferred under the domain, and the result is the
-   764    `∀` of the body's type — Lean's own rule.  The body's type's sort is
-   765    not computed: an inferred type is a type (`InferSem`), which is all
-   766    the `∀`'s invariant asks of it, and the body's value is read by the
-   767    interpretation, not by its sort. -/
-   768    | lam {Γ : List Expr} {A b s bt : Expr} {u : Level} :
-   769        Infer env Γ A s → Red env Γ s (sort u) →
-   770        Infer env (A :: Γ) b bt →
-   771        Infer env Γ (lam A b) (pi A bt)
+== whitepaper/Fragment/Rules.lean#L752-L769
+   752    /-- **`∀`-formation** (`Infer.forallE`, `Rel.lean:576`): the domain's
+   753    type reduces to a sort `u`, the body's type (under the domain)
+   754    reduces to a sort `v`, the result is `Sort (imax u v)`.  Nothing is
+   755    checked beyond Lean's own rule. -/
+   756    | pi {Γ : List Expr} {A B s t : Expr} {u v : Level} :
+   757        Infer env Γ A s → Red env Γ s (sort u) →
+   758        Infer env (A :: Γ) B t → Red env (A :: Γ) t (sort v) →
+   759        Infer env Γ (pi A B) (sort (.imax u v))
+   760    /-- **Lambda** (`Infer.lam`, `Rel.lean:589`): the domain's type reduces to
+   761    a sort, the body is inferred under the domain, and the result is the
+   762    `∀` of the body's type — Lean's own rule.  The body's type's sort is
+   763    not computed: an inferred type is a type (`InferSem`), which is all
+   764    the `∀`'s invariant asks of it, and the body's value is read by the
+   765    interpretation, not by its sort. -/
+   766    | lam {Γ : List Expr} {A b s bt : Expr} {u : Level} :
+   767        Infer env Γ A s → Red env Γ s (sort u) →
+   768        Infer env (A :: Γ) b bt →
+   769        Infer env Γ (lam A b) (pi A bt)
 
-== whitepaper/Fragment/Rules.lean#L772-L781
-   772    /-- **Application** (`Infer.app`, `Rel.lean:617`): the head's type
-   773    reduces to a `∀`, and the argument's inferred type is definitionally
-   774    equal to its domain.  This is where a syntactic proof would need
-   775    Π-injectivity and the semantic one does not: the `∀` the head's type
-   776    reduces to *is* a function space, and membership in it is what the
-   777    model needs (`Sound.lean`, `infer_sound`'s `app` case). -/
-   778    | app {Γ : List Expr} {f a tf A B ta : Expr} :
-   779        Infer env Γ f tf → Red env Γ tf (pi A B) →
-   780        Infer env Γ a ta → DefEq env Γ ta A →
-   781        Infer env Γ (app f a) (B.inst a)
+== whitepaper/Fragment/Rules.lean#L770-L779
+   770    /-- **Application** (`Infer.app`, `Rel.lean:617`): the head's type
+   771    reduces to a `∀`, and the argument's inferred type is definitionally
+   772    equal to its domain.  This is where a syntactic proof would need
+   773    Π-injectivity and the semantic one does not: the `∀` the head's type
+   774    reduces to *is* a function space, and membership in it is what the
+   775    model needs (`Sound.lean`, `infer_sound`'s `app` case). -/
+   776    | app {Γ : List Expr} {f a tf A B ta : Expr} :
+   777        Infer env Γ f tf → Red env Γ tf (pi A B) →
+   778        Infer env Γ a ta → DefEq env Γ ta A →
+   779        Infer env Γ (app f a) (B.inst a)
 
-== ConLeche/Rules/Rel.lean#L692-L696
-   692    | app {g : Grade} {d : Nat} {f a tf ty body ta : Expr} :
-   693        Infer env g d f tf → Red env d tf (.forallE ty body) →
-   694        (g = .full → Infer env .full d a ta) →
-   695        (g = .full → DefEq env d ta ty) →
-   696        Infer env g d (.app f a) (body.instantiate1 a)
+== ConLeche/Rules/Rel.lean#L691-L695
+   691    | app {g : Grade} {d : Nat} {f a tf ty body ta : Expr} :
+   692        Infer env g d f tf → Red env d tf (.forallE ty body) →
+   693        (g = .full → Infer env .full d a ta) →
+   694        (g = .full → DefEq env d ta ty) →
+   695        Infer env g d (.app f a) (body.instantiate1 a)
 
-== whitepaper/Fragment/Rules.lean#L782-L796
-   782    /-- **`let`, by substitution** (official `infer_let`
-   783    with the body instantiated rather than opened at a let-variable, as
-   784    the checker does): the type's type reduces to a
-   785    sort, the value's inferred type is definitionally equal to the type,
-   786    and the result is the inferred type of the body with the value
-   787    substituted.  The two checks on the value are Lean's (they reject
-   788    `let x : T := v; b` with `v : T` false even where the body ignores
-   789    `x`); the soundness proof does not use them (`Sound.lean`,
-   790    `Infer.letE_sound`), because `interp` reads no type and the body is
-   791    inferred at the value itself. -/
-   792    | letE {Γ : List Expr} {T v b s tv B : Expr} {u : Level} :
-   793        Infer env Γ T s → Red env Γ s (sort u) →
-   794        Infer env Γ v tv → DefEq env Γ tv T →
-   795        Infer env Γ (b.inst v) B →
-   796        Infer env Γ (letE T v b) B
+== whitepaper/Fragment/Rules.lean#L780-L794
+   780    /-- **`let`, by substitution** (official `infer_let`
+   781    with the body instantiated rather than opened at a let-variable, as
+   782    the checker does): the type's type reduces to a
+   783    sort, the value's inferred type is definitionally equal to the type,
+   784    and the result is the inferred type of the body with the value
+   785    substituted.  The two checks on the value are Lean's (they reject
+   786    `let x : T := v; b` with `v : T` false even where the body ignores
+   787    `x`); the soundness proof does not use them (`Sound.lean`,
+   788    `Infer.letE_sound`), because `interp` reads no type and the body is
+   789    inferred at the value itself. -/
+   790    | letE {Γ : List Expr} {T v b s tv B : Expr} {u : Level} :
+   791        Infer env Γ T s → Red env Γ s (sort u) →
+   792        Infer env Γ v tv → DefEq env Γ tv T →
+   793        Infer env Γ (b.inst v) B →
+   794        Infer env Γ (letE T v b) B
 
-== ConLeche/Kernel/Core.lean#L1087-L1089
-  1087      | .letE _ v b =>
-  1088        -- Task #342 S0: ζ
-  1089        r.whnfCore cheap depth (b.instantiate1 v)
+== ConLeche/Kernel/Core.lean#L1074-L1076
+  1074      | .letE _ v b =>
+  1075        -- Task #342 S0: ζ
+  1076        r.whnfCore cheap depth (b.instantiate1 v)
 
-== ConLeche/Kernel/Core.lean#L1306-L1311
-  1306      | .letE ty v b => do
-  1307        -- Task #342 S0: official `infer_let`
-  1308        let _ ← ensureSort r env depth (← r.infer depth ty)
-  1309        unless ← r.defeq depth (← r.infer depth v) ty do
-  1310          throw (.invalid "let value type mismatch")
-  1311        r.infer depth (b.instantiate1 v)
+== ConLeche/Kernel/Core.lean#L1293-L1298
+  1293      | .letE ty v b => do
+  1294        -- Task #342 S0: official `infer_let`
+  1295        let _ ← ensureSort r env depth (← r.infer depth ty)
+  1296        unless ← r.defeq depth (← r.infer depth v) ty do
+  1297          throw (.invalid "let value type mismatch")
+  1298        r.infer depth (b.instantiate1 v)
 
 >>> whitepaper/sections/02b-model-proof.typ
 
@@ -1835,7 +1830,7 @@
   2245      DefEq.eta_sound (fun ρ hs _ _ => (infer_sound htb ρ hs).2) (red_sound hr) (defeq_sound hA)
   2246        (defeq_sound hbody)
   2247        (infer_sound ht₁) (defeq_sound htB)
-  2248    | _, _, _, .proofIrrel hta htta hu hu0 _ _ _ _ =>
+  2248    | _, _, _, .proofIrrel hta htta hu hu0 =>
   2249      DefEq.proofIrrel_sound (infer_sound hta) (infer_sound htta) (red_sound hu) hu0
   2250    | _, _, _, .lams h => DefEq.lams_sound (defeqLams_sound h)
   2251  
@@ -2221,39 +2216,39 @@
    545  "reduce, then continue": `redL`.
    546  -/
 
-== ConLeche/Kernel/Core.lean#L1449-L1455
-  1449  /-- The innermost level of `defeqBinders`: the opened bodies, and for
-  1450  two λ-telescopes at the verified mode their FULL-grade types. -/
-  1451  def defeqBindersInner (r : CoreFns) (lam : Bool) (depth : Nat) (b₁ b₂ : Expr) : CheckM Bool := do
-  1452    unless ← r.defeq (depth + 1) b₁ b₂ do return false
-  1453    if lam && cfg.mode.verifiedChecks then
-  1454      unless ← r.defeq (depth + 1) (← r.infer (depth + 1) b₁)
-  1455          (← r.infer (depth + 1) b₂) do return false
+== ConLeche/Kernel/Core.lean#L1436-L1442
+  1436  /-- The innermost level of `defeqBinders`: the opened bodies, and for
+  1437  two λ-telescopes at the verified mode their FULL-grade types. -/
+  1438  def defeqBindersInner (r : CoreFns) (lam : Bool) (depth : Nat) (b₁ b₂ : Expr) : CheckM Bool := do
+  1439    unless ← r.defeq (depth + 1) b₁ b₂ do return false
+  1440    if lam && cfg.mode.verifiedChecks then
+  1441      unless ← r.defeq (depth + 1) (← r.infer (depth + 1) b₁)
+  1442          (← r.infer (depth + 1) b₂) do return false
 
-== ConLeche/Kernel/Core.lean#L547-L552
-   547        -- Task #342 S0: the λ/η tax (T2)
-   548        if cfg.mode.verifiedChecks then
-   549          unless ← r.defeq (depth + 1)
-   550              (← r.infer (depth + 1)
-   551                (body₁.instantiate1 (.fvar depth ty₁)))
-   552              (cod₂.instantiate1 (.fvar depth ty₁)) do return false
+== ConLeche/Kernel/Core.lean#L534-L539
+   534        -- Task #342 S0: the λ/η tax (T2)
+   535        if cfg.mode.verifiedChecks then
+   536          unless ← r.defeq (depth + 1)
+   537              (← r.infer (depth + 1)
+   538                (body₁.instantiate1 (.fvar depth ty₁)))
+   539              (cod₂.instantiate1 (.fvar depth ty₁)) do return false
 
-== ConLeche/Kernel/Core.lean#L901-L915
-   901                  if ← (if cfg.mode.verifiedChecks then
-   902                      (iotaCaseAt r.whnf env.find? isK induct cmp.1 >>= fun c3 => if c3 then do
-   903                        if Level.isEquivList usj cmp.1 then
-   904                          if ← defEqList r env depth (margs.take cnP) cmp.2 then
-   905                            if ← iotaCertsFull r env depth
-   906                                (cvj.type.instantiateLevelParams cvj.levelParams usj)
-   907                                margs then
-   908                              iotaIndexOk r env depth mI rP cnP
-   909                                (cvj.type.instantiateLevelParams cvj.levelParams usj)
-   910                                margs ((args.take mI).drop rP)
-   911                            else pure false
-   912                          else pure false
-   913                        else pure false
-   914                      else pure true)
-   915                    else pure true) then
+== ConLeche/Kernel/Core.lean#L888-L902
+   888                  if ← (if cfg.mode.verifiedChecks then
+   889                      (iotaCaseAt r.whnf env.find? isK induct cmp.1 >>= fun c3 => if c3 then do
+   890                        if Level.isEquivList usj cmp.1 then
+   891                          if ← defEqList r env depth (margs.take cnP) cmp.2 then
+   892                            if ← iotaCertsFull r env depth
+   893                                (cvj.type.instantiateLevelParams cvj.levelParams usj)
+   894                                margs then
+   895                              iotaIndexOk r env depth mI rP cnP
+   896                                (cvj.type.instantiateLevelParams cvj.levelParams usj)
+   897                                margs ((args.take mI).drop rP)
+   898                            else pure false
+   899                          else pure false
+   900                        else pure false
+   901                      else pure true)
+   902                    else pure true) then
 
 == whitepaper/Fragment/ValueReading.lean#L175-L182
    175  /-- **Untyped lambda congruence is unsound** in the value-driven model: the
@@ -2265,52 +2260,52 @@
    181      DefEq Env.empty [.sort .zero] mixedBody (.const nName []) ∧
    182      ¬ DefEqSem (EnvModel.empty (mixedM (V := V))) φ [] lamMixed lamConst := by
 
-== whitepaper/Fragment/Rules.lean#L670-L714
-   670  /-- **Lambda telescope congruence, typed at the innermost level only**.
-   671  Two lambda telescopes are compared level by level: the domains
-   672  at every level, the bodies' types only where the comparison stops
-   673  descending through two lambdas.
-   674  
-   675  *Why the outer levels need no type comparison.*  Syntactically: the
-   676  type of `fun x : A => fun y : B => c` is `∀ x : A, ∀ y : B, T` where
-   677  `T` is `c`'s type, so for two telescopes compared with equal domains,
-   678  each outer level's bodies' types are `∀`s over the domain the next
-   679  level compares, with the next level's bodies' types as codomains; equal
-   680  innermost bodies' types give equal bodies' types at every level, by
-   681  `∀`-congruence.  Semantically (`Sound.lean`, `DefEqLams.outer_sound`):
-   682  the type comparison is what makes lambda congruence's claim
-   683  **unconditional** — `DefEq`'s claim says nothing where a side is the
-   684  point, and two bodies in one type are both the point or neither — and
-   685  an unconditional equality of the bodies at every value of the variable
-   686  is an equality of the lambdas, with no type at all.  So the claim of this
-   687  relation, `LamsSem`, is unconditional, and it propagates outward
-   688  through any number of levels.
-   689  
-   690  *Unequal depth, and reduction between levels.*  The descent continues
-   691  only through two **syntactic** lambdas (`outer`'s premise is this relation
-   692  itself, which has no reduction rule).  Where one body is not a lambda — the
-   693  comparison ends in η, or in any other rule, possibly after δ or whnf
-   694  steps — that level is the innermost one (`inner`), and its bodies'
-   695  types are inferred and compared at the full grade.  A δ or whnf step
-   696  between levels therefore resets the accounting: the δ-witness `d :=
-   697  fun x => (fun h => h) n` (`Probe.lean`, `lam_congr_sorts_unsound`)
-   698  puts the reduction inside `inner`'s untyped premise `DefEq … b₁ b₂`,
-   699  where the type comparison is still required.  Syntactically equal
-   700  lambdas (`refl`) are equal outright. -/
-   701  inductive DefEqLams (env : Env) : List Expr → Expr → Expr → Prop where
-   702    /-- Syntactically equal sides (the checker's `a == b` fast path). -/
-   703    | refl {Γ : List Expr} {a : Expr} : DefEqLams env Γ a a
-   704    /-- The innermost level: `DefEq.lam`'s premises — domains, bodies,
-   705    and the bodies' inferred types. -/
-   706    | inner {Γ : List Expr} {A₁ b₁ A₂ b₂ t₁ t₂ : Expr} :
-   707        DefEq env Γ A₁ A₂ → DefEq env (A₂ :: Γ) b₁ b₂ →
-   708        Infer env (A₂ :: Γ) b₁ t₁ → Infer env (A₂ :: Γ) b₂ t₂ → DefEq env (A₂ :: Γ) t₁ t₂ →
-   709        DefEqLams env Γ (lam A₁ b₁) (lam A₂ b₂)
-   710    /-- An outer level: the domains, and the bodies by this relation —
-   711    no inference, no type comparison. -/
-   712    | outer {Γ : List Expr} {A₁ b₁ A₂ b₂ : Expr} :
-   713        DefEq env Γ A₁ A₂ → DefEqLams env (A₂ :: Γ) b₁ b₂ →
-   714        DefEqLams env Γ (lam A₁ b₁) (lam A₂ b₂)
+== whitepaper/Fragment/Rules.lean#L668-L712
+   668  /-- **Lambda telescope congruence, typed at the innermost level only**.
+   669  Two lambda telescopes are compared level by level: the domains
+   670  at every level, the bodies' types only where the comparison stops
+   671  descending through two lambdas.
+   672  
+   673  *Why the outer levels need no type comparison.*  Syntactically: the
+   674  type of `fun x : A => fun y : B => c` is `∀ x : A, ∀ y : B, T` where
+   675  `T` is `c`'s type, so for two telescopes compared with equal domains,
+   676  each outer level's bodies' types are `∀`s over the domain the next
+   677  level compares, with the next level's bodies' types as codomains; equal
+   678  innermost bodies' types give equal bodies' types at every level, by
+   679  `∀`-congruence.  Semantically (`Sound.lean`, `DefEqLams.outer_sound`):
+   680  the type comparison is what makes lambda congruence's claim
+   681  **unconditional** — `DefEq`'s claim says nothing where a side is the
+   682  point, and two bodies in one type are both the point or neither — and
+   683  an unconditional equality of the bodies at every value of the variable
+   684  is an equality of the lambdas, with no type at all.  So the claim of this
+   685  relation, `LamsSem`, is unconditional, and it propagates outward
+   686  through any number of levels.
+   687  
+   688  *Unequal depth, and reduction between levels.*  The descent continues
+   689  only through two **syntactic** lambdas (`outer`'s premise is this relation
+   690  itself, which has no reduction rule).  Where one body is not a lambda — the
+   691  comparison ends in η, or in any other rule, possibly after δ or whnf
+   692  steps — that level is the innermost one (`inner`), and its bodies'
+   693  types are inferred and compared at the full grade.  A δ or whnf step
+   694  between levels therefore resets the accounting: the δ-witness `d :=
+   695  fun x => (fun h => h) n` (`Probe.lean`, `lam_congr_sorts_unsound`)
+   696  puts the reduction inside `inner`'s untyped premise `DefEq … b₁ b₂`,
+   697  where the type comparison is still required.  Syntactically equal
+   698  lambdas (`refl`) are equal outright. -/
+   699  inductive DefEqLams (env : Env) : List Expr → Expr → Expr → Prop where
+   700    /-- Syntactically equal sides (the checker's `a == b` fast path). -/
+   701    | refl {Γ : List Expr} {a : Expr} : DefEqLams env Γ a a
+   702    /-- The innermost level: `DefEq.lam`'s premises — domains, bodies,
+   703    and the bodies' inferred types. -/
+   704    | inner {Γ : List Expr} {A₁ b₁ A₂ b₂ t₁ t₂ : Expr} :
+   705        DefEq env Γ A₁ A₂ → DefEq env (A₂ :: Γ) b₁ b₂ →
+   706        Infer env (A₂ :: Γ) b₁ t₁ → Infer env (A₂ :: Γ) b₂ t₂ → DefEq env (A₂ :: Γ) t₁ t₂ →
+   707        DefEqLams env Γ (lam A₁ b₁) (lam A₂ b₂)
+   708    /-- An outer level: the domains, and the bodies by this relation —
+   709    no inference, no type comparison. -/
+   710    | outer {Γ : List Expr} {A₁ b₁ A₂ b₂ : Expr} :
+   711        DefEq env Γ A₁ A₂ → DefEqLams env (A₂ :: Γ) b₁ b₂ →
+   712        DefEqLams env Γ (lam A₁ b₁) (lam A₂ b₂)
 
 == whitepaper/Fragment/Sound.lean#L706-L723
    706  /-- **An outer level needs no type**: the bodies are equal
@@ -2481,13 +2476,13 @@
    469      (hA : DefEqSem m φ Γ A₂ A₁)
    470      (hbody : DefEqSem m φ (A₁ :: Γ) b₁ (.app (b.liftN 1) (.bvar 0)))
 
-== ConLeche/Kernel/Core.lean#L1315-L1320
-  1315  /-- **The io inference body** (tasks #161, #170, #346): official's
-  1316  `infer_type_core` with `infer_only = true`.  It differs from
-  1317  `inferBody` at three clauses: an application's argument is not
-  1318  checked against the domain, a λ's domain is not checked to be a type,
-  1319  and a `let`'s type and value are not checked (the body is inferred at
-  1320  the value).  The computed types and the "function expected" rejection
+== ConLeche/Kernel/Core.lean#L1302-L1307
+  1302  /-- **The io inference body** (tasks #161, #170, #346): official's
+  1303  `infer_type_core` with `infer_only = true`.  It differs from
+  1304  `inferBody` at three clauses: an application's argument is not
+  1305  checked against the domain, a λ's domain is not checked to be a type,
+  1306  and a `let`'s type and value are not checked (the body is inferred at
+  1307  the value).  The computed types and the "function expected" rejection
 
 >>> whitepaper/sections/03-definitions.typ
 
@@ -2627,12 +2622,12 @@
    463    | .lit l => .lit l
    464    | .proj s i e => .proj s i (e.instantiateLevelParams ks us)
 
-== whitepaper/Fragment/Rules.lean#L749-L753
-   749    /-- A stored constant at the right number of levels has its
-   750    declared type, instantiated (`Infer.const`, `Rel.lean:559`). -/
-   751    | const {Γ : List Expr} {c : Name} {ls : List Level} {ci : ConstInfo} :
-   752        env.find? c = some ci → ls.length = ci.lparams.length →
-   753        Infer env Γ (const c ls) (ci.type.instL ci.lparams ls)
+== whitepaper/Fragment/Rules.lean#L747-L751
+   747    /-- A stored constant at the right number of levels has its
+   748    declared type, instantiated (`Infer.const`, `Rel.lean:559`). -/
+   749    | const {Γ : List Expr} {c : Name} {ls : List Level} {ci : ConstInfo} :
+   750        env.find? c = some ci → ls.length = ci.lparams.length →
+   751        Infer env Γ (const c ls) (ci.type.instL ci.lparams ls)
 
 == whitepaper/Fragment/Rules.lean#L563-L566
    563    /-- Two constants of the same name at oracle-equal levels
@@ -2640,14 +2635,14 @@
    565    | const {Γ : List Expr} {c : Name} {ls ls' : List Level} :
    566        Level.eqList ls ls' = true → DefEq env Γ (const c ls) (const c ls')
 
-== ConLeche/Rules/Rel.lean#L630-L636
-   630    | const {g : Grade} {d : Nat} {n : Name} {us : List Level}
-   631        {ci : ConstantInfo} :
-   632        env.find? n = some ci →
-   633        us.length = ci.toConstantVal.levelParams.length →
-   634        Infer env g d (.const n us)
-   635          (ci.toConstantVal.type.instantiateLevelParams
-   636            ci.toConstantVal.levelParams us)
+== ConLeche/Rules/Rel.lean#L629-L635
+   629    | const {g : Grade} {d : Nat} {n : Name} {us : List Level}
+   630        {ci : ConstantInfo} :
+   631        env.find? n = some ci →
+   632        us.length = ci.toConstantVal.levelParams.length →
+   633        Infer env g d (.const n us)
+   634          (ci.toConstantVal.type.instantiateLevelParams
+   635            ci.toConstantVal.levelParams us)
 
 == ConLeche/Rules/Rel.lean#L373-L377
    373    /-- Two constants of the same name at equivalent levels
@@ -5212,16 +5207,16 @@
   1588      | some (cvT, caps) => caps.neverZero && cvT.levelParams.length == n
   1589      | none => false
 
-== ConLeche/Kernel/Core.lean#L598-L606
-   598  def iotaCase3At (wh : Nat → Expr → CheckM Expr) (find? : Name → Option ConstantInfo) (isK : Bool)
-   599      (induct : Name) (us : List Level) : CheckM Bool :=
-   600    if isK then pure false else
-   601    match ctorFamily find? induct with
-   602    | some (cvT, caps) =>
-   603      if cvT.levelParams.length == us.length then do
-   604        pure (!(← formerNeverZeroAt wh cvT caps us))
-   605      else pure true
-   606    | none => pure true
+== ConLeche/Kernel/Core.lean#L585-L593
+   585  def iotaCase3At (wh : Nat → Expr → CheckM Expr) (find? : Name → Option ConstantInfo) (isK : Bool)
+   586      (induct : Name) (us : List Level) : CheckM Bool :=
+   587    if isK then pure false else
+   588    match ctorFamily find? induct with
+   589    | some (cvT, caps) =>
+   590      if cvT.levelParams.length == us.length then do
+   591        pure (!(← formerNeverZeroAt wh cvT caps us))
+   592      else pure true
+   593    | none => pure true
 
 == whitepaper/Fragment/Modular.lean#L224-L228
    224  inductive Checks : Env → List Decl → Prop
@@ -6170,19 +6165,19 @@
    355        = Expr.mkAppN rhs (args.take numBefore) := by
    356    simp [projApps]
 
-== ConLeche/Rules/Rel.lean#L450-L461
-   450    /-- **Structure η** (`structEtaCert` → `structEtaCertWith`,
-   451    `Kernel/Core.lean`): `a` is a fully applied constructor of an
-   452    η-capable stored structure, its projection table's constructor, `b`'s
-   453    io-inferred type head-normalises to that structure at agreeing levels
-   454    and the table's parameter count, the parameters agree pairwise, and
-   455    every field is the corresponding projection of `b`.
-   456    The type application is not certified: the type is a type, so its
-   457    spine fits the former's telescope (task #342 L11b). -/
-   458    | structEta {d : Nat} {a b tb wtb : Expr} {c : Name} {us : List Level}
-   459        {cvc : ConstantVal} {cnP cnF : Nat} {cT T : Name} {us' : List Level}
-   460        {cvT : ConstantVal} {caps : IndCaps} {tbl : ProjTable} :
-   461        Infer env .io d b tb → Red env d tb wtb →
+== ConLeche/Rules/Rel.lean#L449-L460
+   449    /-- **Structure η** (`structEtaCert` → `structEtaCertWith`,
+   450    `Kernel/Core.lean`): `a` is a fully applied constructor of an
+   451    η-capable stored structure, its projection table's constructor, `b`'s
+   452    io-inferred type head-normalises to that structure at agreeing levels
+   453    and the table's parameter count, the parameters agree pairwise, and
+   454    every field is the corresponding projection of `b`.
+   455    The type application is not certified: the type is a type, so its
+   456    spine fits the former's telescope (task #342 L11b). -/
+   457    | structEta {d : Nat} {a b tb wtb : Expr} {c : Name} {us : List Level}
+   458        {cvc : ConstantVal} {cnP cnF : Nat} {cT T : Name} {us' : List Level}
+   459        {cvT : ConstantVal} {caps : IndCaps} {tbl : ProjTable} :
+   460        Infer env .io d b tb → Red env d tb wtb →
 
 == ConLeche/Model/Rules/DefEqSound.lean#L415-L417
    415  theorem DefEq.structEta_sound {env : Env} (m : EnvModel V env) {d : Nat}
@@ -6231,15 +6226,15 @@
     34        structProjBodies I.p.members[i.val].declared.name I.p.nP c.2 c.1.type = some t.bodies ∧
     35        t = ⟨I.p.members[i.val].declared.name, I.p.lps, I.p.nP, c.1.name, c.2, t.bodies⟩ := by
 
-== ConLeche/Rules/Rel.lean#L483-L490
-   483    | unitLike {d : Nat} {a ta wta b tb wtb : Expr} :
-   484        Infer env .io d a ta → Red env d ta wta →
-   485        (wta.isForallE = true → a.ioNeutral = true) →
-   486        UnitLike env d wta →
-   487        Infer env .io d b tb → Red env d tb wtb →
-   488        (wtb.isForallE = true → b.ioNeutral = true) →
-   489        DefEq env d wta wtb →
-   490        DefEq env d a b
+== ConLeche/Rules/Rel.lean#L482-L489
+   482    | unitLike {d : Nat} {a ta wta b tb wtb : Expr} :
+   483        Infer env .io d a ta → Red env d ta wta →
+   484        (wta.isForallE = true → a.ioNeutral = true) →
+   485        UnitLike env d wta →
+   486        Infer env .io d b tb → Red env d tb wtb →
+   487        (wtb.isForallE = true → b.ioNeutral = true) →
+   488        DefEq env d wta wtb →
+   489        DefEq env d a b
 
 == ConLeche/Model/Rules/UnitSound.lean#L401
    401  theorem DefEq.unitLike_sound {env : Env} {d : Nat} {a ta wta b tb wtb : Expr}
@@ -7360,16 +7355,16 @@
    214          (cvC.type.instantiateLevelParams cvC.levelParams us)).isSome = true →
    215        Red env d (.proj sn i e) (e.getAppArgs.getD (entry.numParams + i) (.bvar 0))
 
-== ConLeche/Rules/Rel.lean#L702-L710
-   702    | proj {g : Grade} {d : Nat} {sn : Name} {i : Nat} {pe tpe te : Expr}
-   703        {us : List Level} {entry : ProjEntry} :
-   704        Infer env g d pe tpe → Red env d tpe te →
-   705        te.getAppFn = .const sn us →
-   706        env.findProj? sn i = some entry →
-   707        te.getAppArgs.length = entry.numParams →
-   708        us.length = entry.levelParams.length →
-   709        ProjGuard env entry us →
-   710        Infer env g d (.proj sn i pe) (entry.typeAt us te.getAppArgs pe)
+== ConLeche/Rules/Rel.lean#L701-L709
+   701    | proj {g : Grade} {d : Nat} {sn : Name} {i : Nat} {pe tpe te : Expr}
+   702        {us : List Level} {entry : ProjEntry} :
+   703        Infer env g d pe tpe → Red env d tpe te →
+   704        te.getAppFn = .const sn us →
+   705        env.findProj? sn i = some entry →
+   706        te.getAppArgs.length = entry.numParams →
+   707        us.length = entry.levelParams.length →
+   708        ProjGuard env entry us →
+   709        Infer env g d (.proj sn i pe) (entry.typeAt us te.getAppArgs pe)
 
 == ConLeche/Model/Inductives/Projection.lean#L230-L237
    230  theorem Stored.tableLaws (φ : Name → Nat) (t : ProjTable) (ht : t ∈ I.tables) :
@@ -7522,21 +7517,21 @@
    147    | delta {d : Nat} {e e' : Expr} :
    148        unfoldDefinition env e = some e' → Red env d e e'
 
-== ConLeche/Rules/Rel.lean#L458-L461
-   458    | structEta {d : Nat} {a b tb wtb : Expr} {c : Name} {us : List Level}
-   459        {cvc : ConstantVal} {cnP cnF : Nat} {cT T : Name} {us' : List Level}
-   460        {cvT : ConstantVal} {caps : IndCaps} {tbl : ProjTable} :
-   461        Infer env .io d b tb → Red env d tb wtb →
+== ConLeche/Rules/Rel.lean#L457-L460
+   457    | structEta {d : Nat} {a b tb wtb : Expr} {c : Name} {us : List Level}
+   458        {cvc : ConstantVal} {cnP cnF : Nat} {cT T : Name} {us' : List Level}
+   459        {cvT : ConstantVal} {caps : IndCaps} {tbl : ProjTable} :
+   460        Infer env .io d b tb → Red env d tb wtb →
 
-== ConLeche/Rules/Rel.lean#L483-L490
-   483    | unitLike {d : Nat} {a ta wta b tb wtb : Expr} :
-   484        Infer env .io d a ta → Red env d ta wta →
-   485        (wta.isForallE = true → a.ioNeutral = true) →
-   486        UnitLike env d wta →
-   487        Infer env .io d b tb → Red env d tb wtb →
-   488        (wtb.isForallE = true → b.ioNeutral = true) →
-   489        DefEq env d wta wtb →
-   490        DefEq env d a b
+== ConLeche/Rules/Rel.lean#L482-L489
+   482    | unitLike {d : Nat} {a ta wta b tb wtb : Expr} :
+   483        Infer env .io d a ta → Red env d ta wta →
+   484        (wta.isForallE = true → a.ioNeutral = true) →
+   485        UnitLike env d wta →
+   486        Infer env .io d b tb → Red env d tb wtb →
+   487        (wtb.isForallE = true → b.ioNeutral = true) →
+   488        DefEq env d wta wtb →
+   489        DefEq env d a b
 
 == ConLeche/Rules/Rel.lean#L307-L323
    307    | rescueEta {d : Nat} {major tm tmaj fab : Expr} {recName : Name}
@@ -7604,67 +7599,67 @@
     55      ∀ σ : Nat → V, FvarsOk M φ σ e →
     56        WellDenoted M φ σ ρ₀ e ∧ WellDenotedTy M φ σ ρ₀ t ∧ eval M φ σ ρ₀ e ∈ˢ eval M φ σ ρ₀ t
 
-== ConLeche/Rules/Rel.lean#L789-L798
-   789  /-- **The full-grade telescope certificate** (`iotaCertsFull`,
-   790  `Kernel/Core.lean`; ι's case 3, task #342 L10): each argument's
-   791  FULL-grade type is definitionally equal to its binder domain, the
-   792  domains instantiated along the spine; no slot is skipped. -/
-   793  inductive CertsF (env : Env) : Nat → Expr → List Expr → Prop where
-   794    | nil {d : Nat} {T : Expr} : CertsF env d T []
-   795    | cert {d : Nat} {ty body arg ta : Expr} {rest : List Expr} :
-   796        Infer env .full d arg ta → DefEq env d ta ty →
-   797        CertsF env d (body.instantiate1 arg) rest →
-   798        CertsF env d (.forallE ty body) (arg :: rest)
+== ConLeche/Rules/Rel.lean#L788-L797
+   788  /-- **The full-grade telescope certificate** (`iotaCertsFull`,
+   789  `Kernel/Core.lean`; ι's case 3, task #342 L10): each argument's
+   790  FULL-grade type is definitionally equal to its binder domain, the
+   791  domains instantiated along the spine; no slot is skipped. -/
+   792  inductive CertsF (env : Env) : Nat → Expr → List Expr → Prop where
+   793    | nil {d : Nat} {T : Expr} : CertsF env d T []
+   794    | cert {d : Nat} {ty body arg ta : Expr} {rest : List Expr} :
+   795        Infer env .full d arg ta → DefEq env d ta ty →
+   796        CertsF env d (body.instantiate1 arg) rest →
+   797        CertsF env d (.forallE ty body) (arg :: rest)
 
-== ConLeche/Rules/Rel.lean#L800-L805
-   800  /-- **Pairwise definitional equality** (`defEqList`, `Kernel/Core.lean`). -/
-   801  inductive DefEqList (env : Env) : Nat → List Expr → List Expr → Prop where
-   802    | nil {d : Nat} : DefEqList env d [] []
-   803    | cons {d : Nat} {a b : Expr} {as bs : List Expr} :
-   804        DefEq env d a b → DefEqList env d as bs →
-   805        DefEqList env d (a :: as) (b :: bs)
+== ConLeche/Rules/Rel.lean#L799-L804
+   799  /-- **Pairwise definitional equality** (`defEqList`, `Kernel/Core.lean`). -/
+   800  inductive DefEqList (env : Env) : Nat → List Expr → List Expr → Prop where
+   801    | nil {d : Nat} : DefEqList env d [] []
+   802    | cons {d : Nat} {a b : Expr} {as bs : List Expr} :
+   803        DefEq env d a b → DefEqList env d as bs →
+   804        DefEqList env d (a :: as) (b :: bs)
 
-== ConLeche/Rules/Rel.lean#L578-L617
-   578  /-- **λ-telescope congruence, typed at the innermost level only**
-   579  (task #349; the fragment's `DefEqLams`).  Two λ-telescopes are compared
-   580  level by level: the domains at every level, the opened bodies' FULL-grade
-   581  types only where the comparison stops descending through two λs — where
-   582  the checker's `Expr.binderPair?` fails (`defeqBinders`, `Kernel/Core.lean`).
-   583  
-   584  *Why the outer levels need no type comparison.*  The type comparison is
-   585  what makes λ-congruence's claim **unconditional** — `DefEq`'s claim says
-   586  nothing where a side is the point, and two bodies in one type are both
-   587  the point or neither — and an unconditional equality of the bodies at
-   588  every value of the variable is an equality of the λs, with no type at
-   589  all; so the claim propagates outward through any number of levels.
-   590  
-   591  *Unequal depth, and reduction between levels.*  The descent continues
-   592  only through two **syntactic** λs (`outer`'s premise is this relation
-   593  itself, which has no reduction rule).  Where one body is not a λ — the
-   594  comparison ends in η or any other rule, possibly after δ or whnf steps —
-   595  that level is the innermost one (`inner`), and its bodies' types are
-   596  inferred and compared at the full grade.  Syntactically equal λs
-   597  (`refl`) are equal outright. -/
-   598  inductive DefEqLams (env : Env) : Nat → Expr → Expr → Prop where
-   599    /-- Syntactically equal sides (the checker's `a == b` fast path). -/
-   600    | refl {d : Nat} {a : Expr} : DefEqLams env d a a
-   601    /-- The innermost level: domains, bodies opened with the RIGHT
-   602    domain, and the opened bodies' full-grade types. -/
-   603    | inner {d : Nat} {ty₁ body₁ ty₂ body₂ t₁ t₂ : Expr} :
-   604        DefEq env d ty₁ ty₂ →
-   605        DefEq env (d + 1) (body₁.instantiate1 (.fvar d ty₂))
-   606          (body₂.instantiate1 (.fvar d ty₂)) →
-   607        Infer env .full (d + 1) (body₁.instantiate1 (.fvar d ty₂)) t₁ →
-   608        Infer env .full (d + 1) (body₂.instantiate1 (.fvar d ty₂)) t₂ →
-   609        DefEq env (d + 1) t₁ t₂ →
-   610        DefEqLams env d (.lam ty₁ body₁) (.lam ty₂ body₂)
-   611    /-- An outer level: the domains, and the opened bodies by this
-   612    relation — no inference, no type comparison. -/
-   613    | outer {d : Nat} {ty₁ body₁ ty₂ body₂ : Expr} :
-   614        DefEq env d ty₁ ty₂ →
-   615        DefEqLams env (d + 1) (body₁.instantiate1 (.fvar d ty₂))
-   616          (body₂.instantiate1 (.fvar d ty₂)) →
-   617        DefEqLams env d (.lam ty₁ body₁) (.lam ty₂ body₂)
+== ConLeche/Rules/Rel.lean#L577-L616
+   577  /-- **λ-telescope congruence, typed at the innermost level only**
+   578  (task #349; the fragment's `DefEqLams`).  Two λ-telescopes are compared
+   579  level by level: the domains at every level, the opened bodies' FULL-grade
+   580  types only where the comparison stops descending through two λs — where
+   581  the checker's `Expr.binderPair?` fails (`defeqBinders`, `Kernel/Core.lean`).
+   582  
+   583  *Why the outer levels need no type comparison.*  The type comparison is
+   584  what makes λ-congruence's claim **unconditional** — `DefEq`'s claim says
+   585  nothing where a side is the point, and two bodies in one type are both
+   586  the point or neither — and an unconditional equality of the bodies at
+   587  every value of the variable is an equality of the λs, with no type at
+   588  all; so the claim propagates outward through any number of levels.
+   589  
+   590  *Unequal depth, and reduction between levels.*  The descent continues
+   591  only through two **syntactic** λs (`outer`'s premise is this relation
+   592  itself, which has no reduction rule).  Where one body is not a λ — the
+   593  comparison ends in η or any other rule, possibly after δ or whnf steps —
+   594  that level is the innermost one (`inner`), and its bodies' types are
+   595  inferred and compared at the full grade.  Syntactically equal λs
+   596  (`refl`) are equal outright. -/
+   597  inductive DefEqLams (env : Env) : Nat → Expr → Expr → Prop where
+   598    /-- Syntactically equal sides (the checker's `a == b` fast path). -/
+   599    | refl {d : Nat} {a : Expr} : DefEqLams env d a a
+   600    /-- The innermost level: domains, bodies opened with the RIGHT
+   601    domain, and the opened bodies' full-grade types. -/
+   602    | inner {d : Nat} {ty₁ body₁ ty₂ body₂ t₁ t₂ : Expr} :
+   603        DefEq env d ty₁ ty₂ →
+   604        DefEq env (d + 1) (body₁.instantiate1 (.fvar d ty₂))
+   605          (body₂.instantiate1 (.fvar d ty₂)) →
+   606        Infer env .full (d + 1) (body₁.instantiate1 (.fvar d ty₂)) t₁ →
+   607        Infer env .full (d + 1) (body₂.instantiate1 (.fvar d ty₂)) t₂ →
+   608        DefEq env (d + 1) t₁ t₂ →
+   609        DefEqLams env d (.lam ty₁ body₁) (.lam ty₂ body₂)
+   610    /-- An outer level: the domains, and the opened bodies by this
+   611    relation — no inference, no type comparison. -/
+   612    | outer {d : Nat} {ty₁ body₁ ty₂ body₂ : Expr} :
+   613        DefEq env d ty₁ ty₂ →
+   614        DefEqLams env (d + 1) (body₁.instantiate1 (.fvar d ty₂))
+   615          (body₂.instantiate1 (.fvar d ty₂)) →
+   616        DefEqLams env d (.lam ty₁ body₁) (.lam ty₂ body₂)
 
 == ConLeche/Verify/Rules/Bridge.lean#L34-L39
     34  theorem bridgeAt (env : Env) (eager : Bool) :
