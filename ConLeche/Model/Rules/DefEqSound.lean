@@ -242,13 +242,16 @@ theorem eval_zero_of_red_imax {env : Env} {d : Nat} {u v w : Level}
   · next h => exact fun _ => h
   · next h => exact fun h' => absurd (Nat.max_eq_zero_iff.mp h').2 h
 
-/-- **Proof irrelevance at the io grade**: the left side is the point, vacuous at the
-conditional motive. -/
-theorem DefEq.proofIrrel_sound {d : Nat} {a ta b : Expr}
-    (hta : InferSemIO M φ d a ta) (hpt : PropPt M φ d ta) : DefEqSem M φ d a b := by
-  intro hfa _ σ hσa _ hwa _ hna _
+/-- **A term whose io type is a proposition is the point.** -/
+theorem ProofTm.type_sound {d : Nat} {a ta : Expr}
+    (hta : InferSemIO M φ d a ta) (hpt : PropPt M φ d ta) : ProofPt M φ d a := by
+  intro hfa σ hσa hwa
   obtain ⟨hfta, hsub, hrow⟩ := hta hfa
-  exact absurd (hpt hfta σ _ (hσa.of_subset hsub) (hrow σ hσa hwa).1) hna
+  exact hpt hfta σ _ (hσa.of_subset hsub) (hrow σ hσa hwa).1
+
+/-- **Proof irrelevance**: the left side is the point, vacuous at the conditional motive. -/
+theorem DefEq.proofIrrel_sound {d : Nat} {a b : Expr} (ha : ProofPt M φ d a) :
+    DefEqSem M φ d a b := fun hfa _ σ hσa _ hwa _ hna _ => absurd (ha hfa σ hσa hwa) hna
 
 /-! ## λ-congruence and η -/
 

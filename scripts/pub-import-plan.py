@@ -147,6 +147,9 @@ FALLBACK = {
     # task #653: ConLeche.Rules.PiInv's own statements: Unknown identifier `Level` (`:28`), `Env`,
     # `Expr`, `DefEq` (`:67`)
     ('ConLeche.Rules.PiInv', 'ConLeche.Rules.Rel'),
+    # ConLeche.Rules.Mono's own statements: Unknown identifier `Env` (`Mono.lean:28`), `Name` (`:36`);
+    # MEASURED by demoting it alone.
+    ('ConLeche.Rules.Mono', 'ConLeche.Rules.Rel'),
     # ConLeche.Model.Rules.RedSound -> ConLeche.Model.Rules.Motive: Unknown identifier `SetTheory` (`:29`)
     ('ConLeche.Model.Rules.RedSound', 'ConLeche.Model.Rules.Motive'),
     # ConLeche.Model.Install -> ConLeche.Model.BasisStep: Unknown identifier `ConsTransport` (`:69`)
@@ -491,11 +494,6 @@ FALLBACK = {
     # `ProofFastSound.lean:52`).
     ('ConLeche.Model.Rules.CertsSound', 'ConLeche.Model.Rules.Inputs'),
     ('ConLeche.Model.Rules.ProofFastSound', 'ConLeche.Model.Rules.Inputs'),
-    # task #342 (s4-shake): `ProofFastSound`'s own proof uses `Expr.proofDepth`
-    # directly in a public declaration, reached only through
-    # `PropReadInst`'s public re-export; MEASURED by demoting it alone
-    # (unknown field `proofDepth`, `ProofFastSound.lean:614`).
-    ('ConLeche.Model.Rules.ProofFastSound', 'ConLeche.Verify.PropReadInst'),
     # task #342 (s5c): `NestedRead` (a `def … : Prop`) and `ClassOutParams`
     # are named in these files' own public statements (`TargetAuxFire.lean:237`,
     # `TargetRecC.lean:433`, `GenRecC.lean:190`), which the census does not

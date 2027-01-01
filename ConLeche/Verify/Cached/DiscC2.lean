@@ -1,6 +1,7 @@
 module
 
 public import ConLeche.Verify.Cached.DiscC1
+import ConLeche.Verify.PropRead
 
 public section
 
@@ -26,26 +27,82 @@ section Walks
 
 variable {Tot : Prop} {G : CoreFns} {env : Env} {r₀ : CoreFnsC}
 
+/-- `isPropTypeI` simulates its pure original: the head-symbol reader
+is the same pure read on both sides (`mkFEnv_find_fun`). -/
+theorem isPropTypeC_spec (ih : SSimC Tot cfg eager env G r₀) {d : Nat} {T : Expr} {s₀ : CState}
+    (hs : CSOK cfg eager env s₀) (hw : Expr.WScoped d T)
+    (hG : Tot → Answers (isPropType G env d T)) :
+    ⦃fun s => s = s₀⦄ isPropTypeI (mkFEnv env) r₀ d T
+    ⦃fun v s' => CSOK cfg eager env s' ∧
+        isPropType G env d T = .ok v; FailsOnly Tot⦄ := by
+  sym only [conleche_grind, isPropType, mkFEnv_find_fun, mkFEnv_findTable_fun] =>
+    vcgen [isPropTypeI.eq_def, ih.inferIO, ih.whnf, isEquivLM_spec (env := env)] <;>
+      finish
+
+/-- The stored type asked about at a head is closed. -/
+theorem headQuery_sortOf_WScoped {env : Env} (henv : EnvWF env) {h : Expr} {cv : ConstantVal}
+    {us : List Level} {d : Nat}
+    (hq : headQuery env.find? env.findTable? h = some (.sortOf cv us)) :
+    Expr.WScoped d cv.type := by
+  cases h with
+  | const c vs =>
+    simp only [headQuery] at hq
+    split at hq
+    · rename_i ci hf
+      split at hq
+      · obtain ⟨rfl, rfl⟩ := HeadQuery.sortOf.inj (Option.some.inj hq)
+        exact Expr.WScoped.of_not_hasFvar (henv.consts _ (Env.find?_mem hf)).1
+      · exact nomatch hq
+    · exact nomatch hq
+  | proj S i e =>
+    simp only [headQuery] at hq
+    repeat' split at hq
+    all_goals simp [Option.map_eq_some_iff] at hq
+  | _ => exact nomatch hq
+
+/-- `headIsProofI` simulates its pure original: the question is the same
+pure read on both sides, a stored type is closed. -/
+theorem headIsProofC_spec (ih : SSimC Tot cfg eager env G r₀) (henv : EnvWF env) {d : Nat}
+    {a : Expr} {s₀ : CState} (hs : CSOK cfg eager env s₀) (hwa : Expr.WScoped d a)
+    (hG : Tot → Answers (headIsProof G env d a)) :
+    ⦃fun s => s = s₀⦄ headIsProofI (mkFEnv env) r₀ d a
+    ⦃fun v s' => CSOK cfg eager env s' ∧ headIsProof G env d a = .ok v; FailsOnly Tot⦄ := by
+  rw [headIsProofI.eq_def]
+  simp only [headIsProof, mkFEnv_find_fun, mkFEnv_findTable_fun] at hG ⊢
+  cases hq : headQuery env.find? env.findTable? (proofHead a) with
+  | none => sym only [conleche_grind] => vcgen <;> finish
+  | some q =>
+    cases q with
+    | sortOf cv us =>
+      have hw : Expr.WScoped 0 cv.type := headQuery_sortOf_WScoped henv hq
+      rw [hq] at hG
+      sym only [conleche_grind] => vcgen [ih.inferIO, ih.whnf] <;> finish
+    | levelsOf e S tbl pw =>
+      have hw : Expr.WScoped d e := headQuery_WScoped hq hwa
+      rw [hq] at hG
+      sym only [conleche_grind] => vcgen [ih.inferIO, ih.whnf] <;> finish
+
+/-- `proofIrrelI` simulates its pure original. -/
+theorem proofIrrelC_spec (ih : SSimC Tot cfg eager env G r₀) (henv : EnvWF env) {d : Nat} {a : Expr} {s₀ : CState}
+    (hs : CSOK cfg eager env s₀) (hwa : Expr.WScoped d a)
+    (hG : Tot → Answers (proofIrrel G env d a)) :
+    ⦃fun s => s = s₀⦄ proofIrrelI (mkFEnv env) r₀ d a
+    ⦃fun v s' => CSOK cfg eager env s' ∧ proofIrrel G env d a = .ok v; FailsOnly Tot⦄
+        := by
+  sym only [conleche_grind, proofIrrel, mkFEnv_find_fun, mkFEnv_findTable_fun] =>
+    vcgen [proofIrrelI.eq_def, ih.inferIO, headIsProofC_spec ih henv, isPropTypeC_spec ih] <;>
+      finish
+
 /-- The hoisted `Prop`-branch test (task #168): the fast arms are the
 same pure reads on both sides (`mkFEnv_find_fun`). -/
-theorem propIrrelC_spec (ih : SSimC Tot cfg eager env G r₀) {d : Nat} {a b : Expr} {s₀ : CState}
+theorem propIrrelC_spec (ih : SSimC Tot cfg eager env G r₀) (henv : EnvWF env) {d : Nat} {a b : Expr} {s₀ : CState}
     (hs : CSOK cfg eager env s₀) (hwa : Expr.WScoped d a)
     (hG : Tot → Answers (propIrrel G env d a b)) :
     ⦃fun s => s = s₀⦄ propIrrelI (mkFEnv env) r₀ d a b
     ⦃fun v s' => CSOK cfg eager env s' ∧ propIrrel G env d a b = .ok v;
         FailsOnly Tot⦄ := by
   sym only [conleche_grind, propIrrel, mkFEnv_find_fun, mkFEnv_findTable_fun] =>
-    vcgen [propIrrelI.eq_def, ih.inferIO, ih.whnf, isEquivLM_spec (env := env)] <;> finish
-
-/-- `proofIrrelI` simulates its pure original. -/
-theorem proofIrrelC_spec (ih : SSimC Tot cfg eager env G r₀) {d : Nat} {a : Expr} {s₀ : CState}
-    (hs : CSOK cfg eager env s₀) (hwa : Expr.WScoped d a)
-    (hG : Tot → Answers (proofIrrel G d a)) :
-    ⦃fun s => s = s₀⦄ proofIrrelI r₀ d a
-    ⦃fun v s' => CSOK cfg eager env s' ∧ proofIrrel G d a = .ok v; FailsOnly Tot⦄
-        := by
-  sym only [conleche_grind, proofIrrel] =>
-    vcgen [proofIrrelI.eq_def, ih.inferIO, ih.whnf, isEquivLM_spec (env := env)] <;> finish
+    vcgen [propIrrelI.eq_def, proofIrrelC_spec ih henv] <;> finish
 
 end Walks
 
@@ -75,28 +132,15 @@ theorem projCertAtF_mkFEnv (env : Env) (v : Bool) (c : Name) (args : List Expr) 
   rw [mkFEnv_find?]
   split <;> rfl
 
-/-- `isPropTypeI` simulates its pure original. -/
-theorem isPropTypeC_spec (ih : SSimC Tot cfg eager env G r₀) {d : Nat} {T : Expr} {s₀ : CState}
-    (hs : CSOK cfg eager env s₀) (hw : Expr.WScoped d T)
-    (hG : Tot → Answers (isPropType G d T)) :
-    ⦃fun s => s = s₀⦄ isPropTypeI r₀ d T
-    ⦃fun v s' => CSOK cfg eager env s' ∧
-        isPropType G d T = .ok v; FailsOnly Tot⦄ := by
-  sym only [conleche_grind, isPropType] =>
-    vcgen [isPropTypeI.eq_def, ih.inferIO, ih.whnf, isEquivLM_spec (env := env)] <;>
-      finish
-
-/-- `majorIsProofI` simulates its pure original: the head-symbol arms
-are the same pure reads on both sides (`mkFEnv_find_fun`). -/
-theorem majorIsProofC_spec (ih : SSimC Tot cfg eager env G r₀) {d : Nat} {rules : List RecRule}
+/-- `majorIsProofI` simulates its pure original. -/
+theorem majorIsProofC_spec (ih : SSimC Tot cfg eager env G r₀) (henv : EnvWF env) {d : Nat} {rules : List RecRule}
     {m : Expr} {s₀ : CState} (hs : CSOK cfg eager env s₀) (hw : Expr.WScoped d m)
     (hG : Tot → Answers (majorIsProof G env d rules m)) :
     ⦃fun s => s = s₀⦄ majorIsProofI (mkFEnv env) r₀ d rules m
     ⦃fun v s' => CSOK cfg eager env s' ∧
         majorIsProof G env d rules m = .ok v; FailsOnly Tot⦄ := by
   sym only [conleche_grind, majorIsProof, mkFEnv_find_fun, mkFEnv_findTable_fun] =>
-    vcgen [majorIsProofI.eq_def, ih.inferIO,
-      isPropTypeC_spec ih] <;> finish
+    vcgen [majorIsProofI.eq_def, proofIrrelC_spec ih henv] <;> finish
 
 /-- The field loop of the unit-like test simulates its pure original,
 given the field test's `ul`)
@@ -108,10 +152,10 @@ theorem unitLikeFieldsC_spec (ih : SSimC Tot cfg eager env G r₀)
       ⦃fun s => s = s₀⦄ ul d e
       ⦃fun v s' => CSOK cfg eager env s' ∧ ul' d e = .ok v; FailsOnly Tot⦄) :
     ∀ {n d : Nat} {t : Expr} {s₀ : CState}, CSOK cfg eager env s₀ → Expr.WScoped d t →
-      (Tot → Answers (unitLikeFields G ul' n d t)) →
-      ⦃fun s => s = s₀⦄ unitLikeFieldsI r₀ ul n d t
+      (Tot → Answers (unitLikeFields G env ul' n d t)) →
+      ⦃fun s => s = s₀⦄ unitLikeFieldsI (mkFEnv env) r₀ ul n d t
       ⦃fun v s' => CSOK cfg eager env s' ∧
-        unitLikeFields G ul' n d t = .ok v; FailsOnly Tot⦄ := by
+        unitLikeFields G env ul' n d t = .ok v; FailsOnly Tot⦄ := by
   intro n
   induction n with
   | zero =>

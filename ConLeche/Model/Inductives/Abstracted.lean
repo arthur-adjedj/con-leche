@@ -6,7 +6,7 @@ import ConLeche.Semantics.EvalGen
 import ConLeche.Verify.Subst
 import ConLeche.Verify.InferLemmas
 import ConLeche.Verify.EnvGuards
-import ConLeche.Verify.PropReadInst
+import ConLeche.Verify.InstLevels
 import ConLeche.Verify.Inductives.BlockWF
 import ConLeche.Verify.Inductives.ExprShape
 

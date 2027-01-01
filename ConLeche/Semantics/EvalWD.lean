@@ -15,8 +15,8 @@ with the clauses of the `Term` invariant it replaces (`Semantics/WellDenoted.lea
 * an application's function applies to its argument (`AppliesTo`);
 * a λ's domain is a type and the body is well-denoted at every value of the domain;
 * a ∀'s domain is a type and the body is well-denoted and a type at every value of the domain;
-* a `let` has its value well-denoted, and its body well-denoted at the value (its type is not
-  read);
+* a `let`'s type is a type holding its value, the value is well-denoted, and the body is
+  well-denoted at the value;
 * a projection `.proj T i e`: the subject is well-denoted, and the pair chain is a Σ-member at
   every one of the `i + 2` steps the field reading `field (i + 1)` takes (`FieldOk`) — exactly
   the `fst ∘ snd^(i+1)` clauses the `Term` reading `projNV (i + 1)` had;
@@ -150,7 +150,9 @@ def WellDenoted (M : Name → List Nat → V) (φ : LevelParam → Nat) (σ : Na
     (∀ x, x ∈ˢ eval M φ σ ρ A → WellDenoted M φ σ (push x ρ) b)
   | ρ, .app f a =>
     WellDenoted M φ σ ρ f ∧ WellDenoted M φ σ ρ a ∧ AppliesTo (eval M φ σ ρ f) (eval M φ σ ρ a)
-  | ρ, .letE _ v b => WellDenoted M φ σ ρ v ∧ WellDenoted M φ σ (push (eval M φ σ ρ v) ρ) b
+  | ρ, .letE A v b =>
+    (WellDenoted M φ σ ρ A ∧ IsTy (eval M φ σ ρ A) ∧ eval M φ σ ρ v ∈ˢ eval M φ σ ρ A) ∧
+    WellDenoted M φ σ ρ v ∧ WellDenoted M φ σ (push (eval M φ σ ρ v) ρ) b
   | ρ, .proj _ i e => WellDenoted M φ σ ρ e ∧ FieldOk (i + 1) (eval M φ σ ρ e)
   | _, .lit (.natVal n) => NatLitOk M n
   | _, .lit (.strVal s) => StrLitOk M s
@@ -191,7 +193,8 @@ theorem WD_forallE (A B : Expr) :
         (∀ x, x ∈ˢ eval M φ σ ρ A → IsTy (eval M φ σ (push x ρ) B))) := by rw [WellDenoted]
 theorem WD_letE (T v b : Expr) :
     WellDenoted M φ σ ρ (.letE T v b) =
-      (WellDenoted M φ σ ρ v ∧ WellDenoted M φ σ (push (eval M φ σ ρ v) ρ) b) := by
+      ((WellDenoted M φ σ ρ T ∧ IsTy (eval M φ σ ρ T) ∧ eval M φ σ ρ v ∈ˢ eval M φ σ ρ T) ∧
+        WellDenoted M φ σ ρ v ∧ WellDenoted M φ σ (push (eval M φ σ ρ v) ρ) b) := by
   rw [WellDenoted]
 theorem WD_proj (s : Name) (i : Nat) (e : Expr) :
     WellDenoted M φ σ ρ (.proj s i e) =
@@ -333,9 +336,10 @@ theorem WD_congr_σ {d : Nat} {σ σ' : Nat → V} (hσ : ∀ l, l < d → σ l 
     refine and_congr Iff.rfl (and_congr Iff.rfl (and_congr (forall_congr' fun x =>
       imp_congr Iff.rfl (ihb _ h.2)) (forall_congr' fun x => imp_congr Iff.rfl ?_)))
     rw [eval_congr_σ hσ _ h.2]
-  | letE ty v b _ ihv ihb =>
+  | letE ty v b iht ihv ihb =>
     intro ρ h
-    rw [WD_letE, WD_letE, ihv ρ h.2.1, eval_congr_σ hσ ρ h.2.1, ihb _ h.2.2]
+    rw [WD_letE, WD_letE, iht ρ h.1, eval_congr_σ hσ ρ h.1, ihv ρ h.2.1,
+      eval_congr_σ hσ ρ h.2.1, ihb _ h.2.2]
   | proj s i e ih =>
     intro ρ h
     rw [WD_proj, WD_proj, ih ρ h, eval_congr_σ hσ ρ (e := e) h]
@@ -376,10 +380,10 @@ theorem WD_congr_ρ {σ : Nat → V} :
     refine and_congr Iff.rfl (and_congr Iff.rfl (and_congr (forall_congr' fun x =>
       imp_congr Iff.rfl (ihb h.2 (hpush hρ x))) (forall_congr' fun x => imp_congr Iff.rfl ?_)))
     rw [eval_congr_ρ h.2 (hpush hρ x)]
-  | letE ty v b _ ihv ihb =>
+  | letE ty v b iht ihv ihb =>
     intro k ρ ρ' h hρ
     simp only [Expr.looseBVarsBounded, Bool.and_eq_true] at h
-    rw [WD_letE, WD_letE, ihv h.1.2 hρ, eval_congr_ρ h.1.2 hρ, ihb h.2 (hpush hρ _)]
+    rw [WD_letE, WD_letE, iht h.1.1 hρ, eval_congr_ρ h.1.1 hρ, ihv h.1.2 hρ, eval_congr_ρ h.1.2 hρ, ihb h.2 (hpush hρ _)]
   | proj s i e ih =>
     intro k ρ ρ' h hρ
     simp only [Expr.looseBVarsBounded] at h
@@ -411,9 +415,10 @@ theorem WD_congr_φ {ps : List Name} {φ' : LevelParam → Nat} (hφ : ∀ p ∈
     refine and_congr Iff.rfl (and_congr Iff.rfl (and_congr (forall_congr' fun x =>
       imp_congr Iff.rfl (ihb _ h.2)) (forall_congr' fun x => imp_congr Iff.rfl ?_)))
     rw [eval_congr_φ hφ _ h.2]
-  | letE ty v b _ ihv ihb =>
+  | letE ty v b iht ihv ihb =>
     intro ρ h; simp only [Expr.allLevelParamsDefined, Bool.and_eq_true] at h
-    rw [WD_letE, WD_letE, ihv ρ h.1.2, eval_congr_φ hφ ρ h.1.2, ihb _ h.2]
+    rw [WD_letE, WD_letE, iht ρ h.1.1, eval_congr_φ hφ ρ h.1.1, ihv ρ h.1.2,
+      eval_congr_φ hφ ρ h.1.2, ihb _ h.2]
   | proj s i e ih =>
     intro ρ h; simp only [Expr.allLevelParamsDefined] at h
     rw [WD_proj, WD_proj, ih ρ h, eval_congr_φ hφ ρ (e := e) h]
@@ -462,10 +467,10 @@ theorem WD_instantiate1 {v : Expr} (hv : v.looseBVarsBounded 0 = true) :
       (forall_congr' fun x => imp_congr Iff.rfl ?_)))
     · rw [ihb (k + 1) (push x ρ) (hv' _ _ hwv), push_instE, eval_closed hv (push x ρ) ρ]
     · rw [eval_instantiate1 hv, push_instE, eval_closed hv (push x ρ) ρ]
-  | letE ty w b _ ihw ihb =>
+  | letE ty w b iht ihw ihb =>
     intro k ρ hwv
     simp only [Expr.instantiate1]
-    rw [WD_letE, WD_letE, ihw k ρ hwv, eval_instantiate1 hv,
+    rw [WD_letE, WD_letE, iht k ρ hwv, ihw k ρ hwv, eval_instantiate1 hv, eval_instantiate1 hv,
       ihb (k + 1) _ (hv' _ _ hwv), push_instE, eval_closed hv (push _ ρ) ρ]
   | proj s i e ih =>
     intro k ρ hwv
@@ -501,10 +506,11 @@ theorem eval_zeta {T v b : Expr} (hv : v.looseBVarsBounded 0 = true) (ρ : BVarI
 
 theorem WD_zeta {T v b : Expr} (hv : v.looseBVarsBounded 0 = true) {ρ : BVarIdx → V} :
     WellDenoted M φ σ ρ (.letE T v b) ↔
-      WellDenoted M φ σ ρ v ∧ WellDenoted M φ σ ρ (b.instantiate1 v) := by
+      (WellDenoted M φ σ ρ T ∧ IsTy (eval M φ σ ρ T) ∧ eval M φ σ ρ v ∈ˢ eval M φ σ ρ T) ∧
+        WellDenoted M φ σ ρ v ∧ WellDenoted M φ σ ρ (b.instantiate1 v) := by
   rw [WD_letE]
-  exact ⟨fun h => ⟨h.1, (WD_inst0 hv b h.1).mpr h.2⟩,
-    fun h => ⟨h.1, (WD_inst0 hv b h.1).mp h.2⟩⟩
+  exact ⟨fun h => ⟨h.1, h.2.1, (WD_inst0 hv b h.2.1).mpr h.2.2⟩,
+    fun h => ⟨h.1, h.2.1, (WD_inst0 hv b h.2.1).mp h.2.2⟩⟩
 
 /-- **Level instantiation**, for the invariant. -/
 theorem WD_instLevels {M : Name → List Nat → V} {φ : LevelParam → Nat} {σ : Nat → V}
@@ -530,9 +536,9 @@ theorem WD_instLevels {M : Name → List Nat → V} {φ : LevelParam → Nat} {�
     refine and_congr Iff.rfl (and_congr Iff.rfl (and_congr (forall_congr' fun x =>
       imp_congr Iff.rfl (ihb _)) (forall_congr' fun x => imp_congr Iff.rfl ?_)))
     rw [eval_instLevels]
-  | letE ty v b _ ihv ihb =>
+  | letE ty v b iht ihv ihb =>
     intro ρ; simp only [Expr.instantiateLevelParams]
-    rw [WD_letE, WD_letE, ihv, eval_instLevels, ihb]
+    rw [WD_letE, WD_letE, iht, ihv, eval_instLevels, eval_instLevels, ihb]
   | proj s i e ih =>
     intro ρ; simp only [Expr.instantiateLevelParams]
     rw [WD_proj, WD_proj, ih, eval_instLevels]
@@ -609,9 +615,10 @@ theorem WD_congr_M {env : Env} {M M' : Name → List Nat → V} (hM : AgreeOn en
     refine and_congr Iff.rfl (and_congr Iff.rfl (and_congr (forall_congr' fun x =>
       imp_congr Iff.rfl (ihb _ h.2)) (forall_congr' fun x => imp_congr Iff.rfl ?_)))
     rw [eval_congr_M hM _ h.2]
-  | letE ty v b _ ihv ihb =>
+  | letE ty v b iht ihv ihb =>
     intro ρ h; simp only [ConLeche.Expr.constsResolve, Bool.and_eq_true] at h
-    rw [WD_letE, WD_letE, ihv ρ h.1.2, eval_congr_M hM ρ h.1.2, ihb _ h.2]
+    rw [WD_letE, WD_letE, iht ρ h.1.1, eval_congr_M hM ρ h.1.1, ihv ρ h.1.2,
+      eval_congr_M hM ρ h.1.2, ihb _ h.2]
   | proj s i e ih =>
     intro ρ h; simp only [ConLeche.Expr.constsResolve, Bool.and_eq_true] at h
     rw [WD_proj, WD_proj, ih ρ h.2, eval_congr_M hM ρ (e := e) h.2]

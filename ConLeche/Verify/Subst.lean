@@ -168,6 +168,23 @@ theorem mkAppN_instantiate1 {v : Expr} :
     rw [ih]
     rfl
 
+/-- A constant-headed spine keeps its head and instantiates its
+arguments. -/
+theorem getApp_instantiate1_of_const {v : Expr} {k : Nat} {c : Name}
+    {us : List Level} :
+    ∀ {e : Expr}, e.getAppFn = .const c us →
+      (e.instantiate1 v k).getAppFn = .const c us ∧
+        (e.instantiate1 v k).getAppArgs = e.getAppArgs.map (·.instantiate1 v k)
+  | .const _ _, h => by
+    cases h; exact ⟨rfl, rfl⟩
+  | .app f a, h => by
+    have ih := getApp_instantiate1_of_const (v := v) (k := k) (e := f) h
+    simp only [instantiate1, getAppFn, getAppArgs, List.map_append, List.map_cons,
+      List.map_nil] at ih ⊢
+    exact ⟨ih.1, by rw [ih.2]⟩
+  | .bvar _, h | .fvar _ _, h | .sort _, h | .lam _ _, h | .forallE _ _, h
+  | .letE _ _ _, h | .lit _, h | .proj _ _ _, h => nomatch h
+
 /-- Erasure-equality is symmetric. -/
 theorem ErasedEq.symm : ∀ {e₁ e₂ : Expr}, ErasedEq e₁ e₂ → ErasedEq e₂ e₁
   | .bvar _, .bvar _, h => Eq.symm h

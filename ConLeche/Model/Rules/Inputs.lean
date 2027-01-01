@@ -85,6 +85,36 @@ structure RulesInputs {env : Env} (m : EnvModel V env) (φ : Name → Nat) : Pro
   /-- literal tier: the byte array operations -/
   byte_op : ByteOpRow env m.M
 
+/-- **The inputs are about constants without levels**: at one valuation of the level
+parameters, they hold at any.  A rule that reads a stored type at its own level parameters
+(`ProofTm.const`) is sound at the valuation of a use's levels. -/
+theorem RulesInputs.at {env : Env} {m : EnvModel V env} {φ : Name → Nat}
+    (hin : RulesInputs m φ) (ψ : Name → Nat) : RulesInputs m ψ where
+  nat_kinds := hin.nat_kinds
+  nat_op_head := hin.nat_op_head
+  byte_op := hin.byte_op
+  nat_op := by
+    intro c wa wb r n₁ n₂ hc h₁ h₂ hr σ hg hne
+    have hlit : ∀ {w : Expr} {n : Nat}, ConLeche.rawNatLit? w = some n →
+        w.allLevelParamsDefined [] = true := by
+      intro w n hw
+      match w, hw with
+      | .lit (.natVal _), _ | .const _ [], _ => simp [ConLeche.Expr.allLevelParamsDefined]
+    have hres : r.allLevelParamsDefined [] = true := by
+      have hl : ∀ {k : Nat}, (Expr.lit (.natVal k)).allLevelParamsDefined [] = true := by
+        intro k; simp [ConLeche.Expr.allLevelParamsDefined]
+      have hb : ∀ {c : Name}, (Expr.const c []).allLevelParamsDefined [] = true := by
+        intro c; simp [ConLeche.Expr.allLevelParamsDefined]
+      unfold ConLeche.natOpResult at hr
+      grind
+    have hop : (Expr.app (.app (.const c []) wa) wb).allLevelParamsDefined [] = true := by
+      simp [ConLeche.Expr.allLevelParamsDefined, hlit h₁, hlit h₂]
+    have hφ : ∀ p ∈ ([] : List Name), ψ p = φ p := fun _ h => nomatch h
+    rw [WD_congr_φ hφ ρ₀ hop] at hg
+    rw [eval_congr_φ hφ ρ₀ hop] at hne ⊢
+    rw [WD_congr_φ hφ ρ₀ hres, eval_congr_φ hφ ρ₀ hres]
+    exact hin.nat_op hc h₁ h₂ hr σ hg hne
+
 theorem RulesInputs.natLitSupported {env : Env} {m : EnvModel V env} {φ : Name → Nat}
     (hin : RulesInputs m φ) (h : ConLeche.natLitStored env = true) :
     ConLeche.natLitSupported env = true :=

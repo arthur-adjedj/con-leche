@@ -76,6 +76,32 @@ theorem zeronessOf_subst (ks : List Name) (vs : List Level) :
     show zeronessOf (subst ks vs b) = _
     exact zeronessOf_subst ks vs b
 
+/-! ## Levels that are never zero -/
+
+/-- The datum of a level is `never` exactly where official's `is_not_zero` says so. -/
+theorem isNeverZero_iff : ∀ l : Level, l.isNeverZero = true ↔ zeronessOf l = .never
+  | .zero | .param _ => by simp [isNeverZero, zeronessOf]
+  | .succ _ => by simp [isNeverZero, zeronessOf]
+  | .max a b => by
+    have inter_never : ∀ p q : PropWhen, p.inter q = .never ↔ p = .never ∨ q = .never := by
+      intro p q; cases p <;> cases q <;> simp [inter]
+    simp only [isNeverZero, zeronessOf, Bool.or_eq_true, inter_never, isNeverZero_iff a,
+      isNeverZero_iff b]
+  | .imax _ b => by simpa only [isNeverZero, zeronessOf] using isNeverZero_iff b
+
+/-- **A level that is never zero need not be instantiated** to be tested for zero (official's
+`instantiate_sort_level` returns it as it is, over parameters of another constant): the test
+fails on it, and on it at any levels, which are again never zero, so a later instantiation
+changes nothing either. -/
+theorem isNeverZero_subst {l : Level} (h : l.isNeverZero = true) :
+    l.isAlwaysZero = false ∧
+      ∀ ks vs, (subst ks vs l).isNeverZero = true ∧ (subst ks vs l).isAlwaysZero = false := by
+  have never : ∀ {k : Level}, k.isNeverZero = true → k.isAlwaysZero = false := by
+    intro k hk; rw [isAlwaysZero, (isNeverZero_iff k).mp hk]
+  have hs : ∀ ks vs, (subst ks vs l).isNeverZero = true := fun ks vs => by
+    rw [isNeverZero_iff, zeronessOf_subst, (isNeverZero_iff l).mp h]; rfl
+  exact ⟨never h, fun ks vs => ⟨hs ks vs, never (hs ks vs)⟩⟩
+
 /-- `subst.go` under a mapped replacement list: a parameter resolved
 within the pairing factors through the outer substitution. -/
 theorem subst_go_map (σ : Level → Level) :

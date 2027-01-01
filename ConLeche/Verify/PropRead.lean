@@ -108,82 +108,146 @@ theorem residualPW_map_shiftFrom {p : Nat} (o : Option Expr) :
     cases e <;> try rfl
     case fvar => simp only [Option.map_some, shiftFrom]; split <;> rfl
 
-theorem binderDom_shiftFrom {p : Nat} :
-    ∀ (k : Nat) (e : Expr), (shiftFrom p e).binderDom k = (e.binderDom k).map (shiftFrom p) := by
-  intro k e
-  induction e generalizing k <;> cases k <;> simp_all [shiftFrom, binderDom]
-  all_goals split <;> rfl
+/-- What the reader knows of a binder, shifted. -/
+@[expose] def BinderTy.shiftFrom (p : Nat) : BinderTy → BinderTy
+  | .type T => .type (Expr.shiftFrom p T)
+  | .struct S us => .struct S us
 
-theorem headTypePW_shiftFrom (find? : Name → Option ConstantInfo) {p : Nat}
-    (root : Expr) (d : Nat) (h : Expr) (n : Nat) :
-    headTypePW find? (shiftFrom p root) d (shiftFrom p h) n =
-      headTypePW find? root d h n := by
+theorem residualLevels_map_shiftFrom {p : Nat} (S : Name) (tbl : ProjTable) (o : Option Expr) :
+    residualLevels S tbl (o.map (shiftFrom p)) = residualLevels S tbl o := by
+  cases o with
+  | none => rfl
+  | some e =>
+    simp only [Option.map_some, residualLevels, getAppFn_shiftFrom, numArgs_shiftFrom]
+    cases e.getAppFn <;> try rfl
+    case fvar idx ty => by_cases hp : idx ≥ p <;> simp [shiftFrom, hp]
+
+theorem structLevels_shiftFrom (find? : Name → Option ConstantInfo)
+    (findTable? : Name → Option ProjTable) {p : Nat} (Γ : List BinderTy) :
+    ∀ (e : Expr) (S : Name) (tbl : ProjTable) (n : Nat),
+      structLevels find? findTable? (Γ.map (·.shiftFrom p)) (shiftFrom p e) S tbl n =
+        structLevels find? findTable? Γ e S tbl n := by
+  intro e
+  induction e with
+  | app f a ihf _ => intro S tbl n; simp only [shiftFrom, structLevels, ihf]
+  | fvar idx ty =>
+    intro S tbl n
+    simp only [shiftFrom]
+    split <;> simp only [structLevels, peelPisW_shiftFrom, residualLevels_map_shiftFrom]
+  | bvar i =>
+    intro S tbl n
+    simp only [shiftFrom, structLevels, List.getElem?_map]
+    cases Γ[i]? with
+    | none => rfl
+    | some b =>
+      cases b <;> simp only [Option.map_some, BinderTy.shiftFrom, peelPisW_shiftFrom,
+        residualLevels_map_shiftFrom]
+  | proj S' i e ih => intro S tbl n; simp only [shiftFrom, structLevels, ih]
+  | _ => intro S tbl n; rfl
+
+theorem projPW_shiftFrom (find? : Name → Option ConstantInfo)
+    (findTable? : Name → Option ProjTable) {p : Nat} (Γ : List BinderTy) (S : Name)
+    (tbl : ProjTable) (e : Expr) (o : Option PropWhen) :
+    projPW find? findTable? (Γ.map (·.shiftFrom p)) S tbl (shiftFrom p e) o =
+      projPW find? findTable? Γ S tbl e o := by
+  cases o with
+  | none => rfl
+  | some pw => simp only [projPW, structLevels_shiftFrom]
+
+theorem headTypePW_shiftFrom (find? : Name → Option ConstantInfo)
+    (findTable? : Name → Option ProjTable) {p : Nat} (Γ : List BinderTy) (h : Expr) (n : Nat) :
+    headTypePW find? findTable? (Γ.map (·.shiftFrom p)) (shiftFrom p h) n =
+      headTypePW find? findTable? Γ h n := by
   cases h <;> try rfl
   case fvar =>
     simp only [shiftFrom]
     split <;> simp only [headTypePW, peelPisW_shiftFrom, residualPW_map_shiftFrom]
   case bvar i =>
-    simp only [shiftFrom, headTypePW, binderDom_shiftFrom]
-    split <;> try rfl
-    cases root.binderDom (d - 1 - i) <;>
-      simp [peelPisW_shiftFrom, residualPW_map_shiftFrom]
+    simp only [shiftFrom, headTypePW, List.getElem?_map]
+    cases Γ[i]? with
+    | none => rfl
+    | some b =>
+      cases b <;> simp only [Option.map_some, BinderTy.shiftFrom, peelPisW_shiftFrom,
+        residualPW_map_shiftFrom]
+  case proj => simp only [shiftFrom, headTypePW, projPW_shiftFrom]
 
-theorem typeSortPWGo_shiftFrom (find? : Name → Option ConstantInfo) {p : Nat}
-    (root : Expr) :
-    ∀ (R : Expr) (d : Nat),
-      typeSortPWGo find? (shiftFrom p root) (shiftFrom p R) d =
-        typeSortPWGo find? root R d := by
-  intro R
-  induction R with
-  | forallE ty b _ ihb => intro d; simp only [shiftFrom, typeSortPWGo, ihb]
-  | sort u => intro d; rfl
+theorem typeSortPWGo_shiftFrom (find? : Name → Option ConstantInfo)
+    (findTable? : Name → Option ProjTable) {p : Nat} :
+    ∀ (T : Expr) (Γ : List BinderTy) (n : Nat),
+      typeSortPWGo find? findTable? (shiftFrom p T) (Γ.map (·.shiftFrom p)) n =
+        typeSortPWGo find? findTable? T Γ n := by
+  intro T
+  induction T with
+  | forallE A b _ ihb =>
+    intro Γ n
+    cases n with
+    | zero => exact ihb (.type A :: Γ) 0
+    | succ n => rfl
+  | lam A b _ ihb =>
+    intro Γ n
+    cases n with
+    | zero => rfl
+    | succ n => exact ihb (.type A :: Γ) n
+  | letE A v b _ _ ihb => intro Γ n; exact ihb (.type A :: Γ) n
+  | app f a ihf _ => intro Γ n; exact ihf Γ (n + 1)
+  | sort u => intro Γ n; rfl
   | fvar idx ty =>
-    intro d
-    have h := headTypePW_shiftFrom find? (p := p) root d (.fvar idx ty) 0
+    intro Γ n
+    have h := headTypePW_shiftFrom find? findTable? (p := p) Γ (.fvar idx ty) n
     revert h
     simp only [shiftFrom]
     split <;> intro h <;> exact h
-  | bvar i => intro d; exact headTypePW_shiftFrom find? root d (.bvar i) 0
-  | const n us => intro d; exact headTypePW_shiftFrom find? root d (.const n us) 0
-  | lam ty b => intro d; exact headTypePW_shiftFrom find? root d (.lam ty b) 0
-  | letE ty v b => intro d; exact headTypePW_shiftFrom find? root d (.letE ty v b) 0
-  | lit l => intro d; exact headTypePW_shiftFrom find? root d (.lit l) 0
-  | proj sn i e => intro d; exact headTypePW_shiftFrom find? root d (.proj sn i e) 0
-  | app f a =>
-    intro d
-    show headTypePW find? (shiftFrom p root) d (shiftFrom p (.app f a)).getAppFn
-        (shiftFrom p (.app f a)).numArgs =
-      headTypePW find? root d (Expr.app f a).getAppFn (Expr.app f a).numArgs
-    rw [numArgs_shiftFrom, getAppFn_shiftFrom, headTypePW_shiftFrom]
+  | bvar i => intro Γ n; exact headTypePW_shiftFrom find? findTable? Γ (.bvar i) n
+  | proj S i e _ => intro Γ n; exact headTypePW_shiftFrom find? findTable? Γ (.proj S i e) n
+  | _ => intro Γ n; rfl
 
-theorem typeSortPW_shiftFrom (find? : Name → Option ConstantInfo) {p : Nat}
-    (T : Expr) :
-    typeSortPW find? (shiftFrom p T) = typeSortPW find? T :=
-  typeSortPWGo_shiftFrom find? T T 0
+theorem typeSortPW_shiftFrom (find? : Name → Option ConstantInfo)
+    (findTable? : Name → Option ProjTable) {p : Nat} (T : Expr) :
+    typeSortPW find? findTable? (shiftFrom p T) = typeSortPW find? findTable? T :=
+  typeSortPWGo_shiftFrom find? findTable? T [] 0
 
 theorem headProofPW_shiftFrom (find? : Name → Option ConstantInfo)
-    (findTable? : Name → Option ProjTable) {p : Nat}
-    (h : Expr) :
-    headProofPW find? findTable? (shiftFrom p h) = headProofPW find? findTable? h := by
+    (findTable? : Name → Option ProjTable) {p : Nat} (Γ : List BinderTy) (h : Expr) :
+    headProofPW find? findTable? (Γ.map (·.shiftFrom p)) (shiftFrom p h) =
+      headProofPW find? findTable? Γ h := by
   cases h <;> try rfl
   case fvar =>
     simp only [shiftFrom]
     split <;> simp only [headProofPW, typeSortPW_shiftFrom]
+  case bvar i =>
+    simp only [shiftFrom, headProofPW, List.getElem?_map, ← List.map_drop]
+    cases Γ[i]? with
+    | none => rfl
+    | some b =>
+      cases b with
+      | type T => exact typeSortPWGo_shiftFrom find? findTable? T (Γ.drop (i + 1)) 0
+      | struct S us => rfl
+  case proj => simp only [shiftFrom, headProofPW, projPW_shiftFrom]
 
-theorem proofPW_shiftFrom (find? : Name → Option ConstantInfo)
+theorem proofPWGo_shiftFrom (find? : Name → Option ConstantInfo)
     (findTable? : Name → Option ProjTable) {p : Nat} :
-    ∀ (a : Expr), proofPW find? findTable? (shiftFrom p a) = proofPW find? findTable? a := by
+    ∀ (a : Expr) (Γ : List BinderTy),
+      proofPWGo find? findTable? (shiftFrom p a) (Γ.map (·.shiftFrom p)) =
+        proofPWGo find? findTable? a Γ := by
   intro a
   induction a with
-  | lam ty b _ ihb => simp only [shiftFrom, proofPW, ihb]
-  | letE ty v b _ _ ihb => simp only [shiftFrom, proofPW, ihb]
-  | app f x ihf _ => simp only [shiftFrom, proofPW, ihf]
+  | lam A b _ ihb => intro Γ; exact ihb (.type A :: Γ)
+  | letE A v b _ _ ihb => intro Γ; exact ihb (.type A :: Γ)
+  | app f x ihf _ => intro Γ; exact ihf Γ
   | fvar idx ty =>
-    have h := headProofPW_shiftFrom find? findTable? (p := p) (.fvar idx ty)
+    intro Γ
+    have h := headProofPW_shiftFrom find? findTable? (p := p) Γ (.fvar idx ty)
     revert h
     simp only [shiftFrom]
     split <;> intro h <;> exact h
-  | _ => rfl
+  | bvar i => intro Γ; exact headProofPW_shiftFrom find? findTable? Γ (.bvar i)
+  | proj S i e _ => intro Γ; exact headProofPW_shiftFrom find? findTable? Γ (.proj S i e)
+  | _ => intro Γ; rfl
+
+theorem proofPW_shiftFrom (find? : Name → Option ConstantInfo)
+    (findTable? : Name → Option ProjTable) {p : Nat} (a : Expr) :
+    proofPW find? findTable? (shiftFrom p a) = proofPW find? findTable? a :=
+  proofPWGo_shiftFrom find? findTable? a []
 
 theorem notProofFast_shiftFrom (find? : Name → Option ConstantInfo)
     (findTable? : Name → Option ProjTable) {p : Nat}
@@ -196,6 +260,70 @@ theorem isProofFast_shiftFrom (find? : Name → Option ConstantInfo)
     (a : Expr) :
     isProofFast find? findTable? (shiftFrom p a) = isProofFast find? findTable? a := by
   simp only [isProofFast, proofPW_shiftFrom]
+
+theorem headQuery_levelsOf {find? : Name → Option ConstantInfo}
+    {findTable? : Name → Option ProjTable} {h e : Expr} {S : Name} {tbl : ProjTable}
+    {pw : PropWhen} (hq : headQuery find? findTable? h = some (.levelsOf e S tbl pw)) :
+    ∃ i, h = .proj S i e := by
+  cases h with
+  | const c us =>
+    simp only [headQuery] at hq
+    repeat' split at hq
+    all_goals exact nomatch hq
+  | proj S' i e' =>
+    simp only [headQuery] at hq
+    repeat' split at hq
+    all_goals simp only [reduceCtorEq, Option.map_eq_some_iff, HeadQuery.levelsOf.injEq] at hq
+    obtain ⟨_, _, rfl, rfl, -, -⟩ := hq
+    exact ⟨i, rfl⟩
+  | _ => exact nomatch hq
+
+theorem proofHead_WScoped {d : Nat} : ∀ {a : Expr}, WScoped d a → WScoped d (proofHead a)
+  | .lam _ b, h => by simp only [WScoped] at h; exact proofHead_WScoped (a := b) h.2
+  | .letE _ _ b, h => by simp only [WScoped] at h; exact proofHead_WScoped (a := b) h.2.2
+  | .app f _, h => by simp only [WScoped] at h; exact proofHead_WScoped (a := f) h.1
+  | .bvar _, h | .fvar _ _, h | .sort _, h | .const _ _, h | .forallE _ _, h | .lit _, h
+  | .proj _ _ _, h => h
+
+/-- The subject asked about is scoped as the term is. -/
+theorem headQuery_WScoped {find? : Name → Option ConstantInfo}
+    {findTable? : Name → Option ProjTable} {a e : Expr} {S : Name} {tbl : ProjTable}
+    {pw : PropWhen} {d : Nat}
+    (hq : headQuery find? findTable? (proofHead a) = some (.levelsOf e S tbl pw))
+    (ha : WScoped d a) : WScoped d e := by
+  obtain ⟨i, hi⟩ := headQuery_levelsOf hq
+  have h := proofHead_WScoped ha
+  rw [hi] at h
+  simpa only [WScoped] using h
+
+theorem proofHead_shiftFrom {p : Nat} : ∀ (a : Expr),
+    proofHead (shiftFrom p a) = shiftFrom p (proofHead a)
+  | .lam _ b => by simpa only [shiftFrom, proofHead] using proofHead_shiftFrom b
+  | .letE _ _ b => by simpa only [shiftFrom, proofHead] using proofHead_shiftFrom b
+  | .app f _ => by simpa only [shiftFrom, proofHead] using proofHead_shiftFrom f
+  | .fvar _ _ => by simp only [shiftFrom, proofHead]; split <;> rfl
+  | .bvar _ | .sort _ | .const _ _ | .forallE _ _ | .lit _ | .proj _ _ _ => rfl
+
+/-- What is missing at a head, shifted: the subject is, a stored type is closed. -/
+@[expose] def HeadQuery.shiftFrom (p : Nat) : HeadQuery → HeadQuery
+  | .sortOf cv us => .sortOf cv us
+  | .levelsOf e S tbl pw => .levelsOf (Expr.shiftFrom p e) S tbl pw
+
+theorem headQuery_shiftFrom (find? : Name → Option ConstantInfo)
+    (findTable? : Name → Option ProjTable) {p : Nat} (h : Expr) :
+    headQuery find? findTable? (shiftFrom p h) =
+      (headQuery find? findTable? h).map (·.shiftFrom p) := by
+  cases h with
+  | fvar => simp only [shiftFrom]; split <;> rfl
+  | const c us =>
+    simp only [shiftFrom, headQuery]
+    repeat' split
+    all_goals rfl
+  | proj S i e =>
+    simp only [shiftFrom, headQuery, looseBVarsBounded_shiftFrom]
+    repeat' split
+    all_goals first | rfl | (cases fieldSortPW find? findTable? S _ i <;> rfl)
+  | _ => rfl
 
 /-! ## Inversions — what a reader's answer says about the term
 

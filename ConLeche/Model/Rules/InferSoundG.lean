@@ -129,20 +129,21 @@ theorem Infer.forallE_soundG {env : Env} {g : Grade} {d : Nat} {ty body s bs : E
   · rw [eval_forallE, eval_sort]
     exact piV_mem_univ hdom.2 fun x hx => (hcod x hx).2
 
-/-- **`let` at a grade, by substitution**: the value's grading is the subject's at the io
-grade and the value's own inference at the full grade. -/
-theorem Infer.letE_soundG {g : Grade} {d : Nat} {ty v body tv t : Expr}
-    (htv : g = .full → InferSemFull M φ d v tv)
+/-- **`let` at a grade, by substitution**: the type's and the value's grading is the subject's
+at the io grade and their own inferences' at the full grade. -/
+theorem Infer.letE_soundG {g : Grade} {d : Nat} {ty v body s tv t : Expr} {u : Level}
+    (hs : g = .full → InferSemFull M φ d ty s) (hu : g = .full → RedSem M φ d s (.sort u))
+    (htv : g = .full → InferSemFull M φ d v tv) (hd : g = .full → DefEqSem M φ d tv ty)
     (hb : InferSem M φ g d (body.instantiate1 v) t) :
     InferSem M φ g d (.letE ty v body) t := by
   cases g with
-  | full => exact Infer.letE_sound (htv rfl) hb
+  | full => exact Infer.letE_sound (hs rfl) (hu rfl) (htv rfl) (hd rfl) hb
   | io =>
     intro hfr
     obtain ⟨hfv, -, hfr', hsub⟩ := Frame.zeta hfr
     obtain ⟨hft, htsub, hrow⟩ := hb hfr'
     refine ⟨hft, LeavesSub.trans htsub hsub, fun σ hσ hgr => ?_⟩
-    have h := hrow σ (hσ.of_subset hsub) ((WD_zeta hfv.2.1).mp hgr).2
+    have h := hrow σ (hσ.of_subset hsub) ((WD_zeta hfv.2.1).mp hgr).2.2
     rw [eval_zeta hfv.2.1]
     exact ⟨h.1, fun h' => by simp [ConLeche.Expr.ioNeutral, ConLeche.Expr.getAppFn] at h'⟩
 

@@ -270,11 +270,11 @@ theorem fab_frame {d : Nat} {major fab : Expr} (hfM : Frame d major)
     simpa using this
   exact ⟨⟨ConLeche.Expr.WScoped.of_wscopedB hws, hb, fun l hl => hfM.2.2 l (hsub l hl)⟩, hsub⟩
 
-/-- **The K rescue**: the major is a proof (`htp`, `hpt`), the point at every valuation, and
+/-- **The K rescue**: the major is a proof (`hpt`), the point at every valuation, and
 a reduction claims nothing of the point.  The fabrication's frame is syntactic; the rest of the
 branch's data is read by no step of the model. -/
 theorem Red.rescueK_sound {env : Env} (m : EnvModel V env) {d : Nat}
-    {major tm tmaj fab tp : Expr} {recName : Name} {cv : ConstantVal}
+    {major tm tmaj fab : Expr} {recName : Name} {cv : ConstantVal}
     {mI rP : Nat} {isK : Bool} {rl : RecRule} {cvj : ConstantVal} {cnP cnF : Nat} {T : Name}
     {ust : List Level} {cvT : ConstantVal} {caps : IndCaps}
     (_hrec : env.find? recName = some (.recInfo cv mI rP isK [rl]))
@@ -288,13 +288,12 @@ theorem Red.rescueK_sound {env : Env} (m : EnvModel V env) {d : Nat}
     (_hfab : fab = Expr.mkAppN (.const rl.ctor ust) (tmaj.getAppArgs.take cnP))
     (hws : fab.wscopedB d = true) (hb : fab.looseBVarsBounded 0 = true)
     (hlv' : fab.fvarLeaves.all (fun l => major.fvarLeaves.contains l) = true)
-    (htp : InferSemIO m.M φ d major tp) (hpt : PropPt m.M φ d tp) :
+    (hpt : ProofPt m.M φ d major) :
     RedSem m.M φ d major fab := by
   intro hfM
   obtain ⟨hfF, hsub⟩ := fab_frame hfM hws hb hlv'
   refine ⟨hfF, hsub, fun σ hσ hg hne => ?_⟩
-  obtain ⟨hftp, hsubtp, hX⟩ := htp hfM
-  exact absurd (hpt hftp σ _ (hσ.of_subset hsubtp) (hX σ hσ hg).1) hne
+  exact absurd (hpt hfM σ hσ hg) hne
 
 /-- **The structure-η rescue**: structure η's stuck side.  The major's io type is a type that
 reduces to the family at its parameters, so the major is a member there (`IORel.mem_of_red`);

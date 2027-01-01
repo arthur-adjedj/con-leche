@@ -4,7 +4,6 @@ public import ConLeche.Model.Inductives.Abstracted
 import ConLeche.Verify.SubstFvars
 import ConLeche.Verify.Inductives.ReplaceApps
 import ConLeche.Semantics.EvalGen
-import ConLeche.Verify.PropReadInst
 import ConLeche.Verify.InferLemmas
 import ConLeche.Verify.Subst
 import ConLeche.Semantics.EvalKit
@@ -90,8 +89,8 @@ theorem piBody_instPisWith_args_eval {c : Name} {us : List Level} {n : Nat} {e r
     have hi := Expr.stripPis_instantiate1_isSome (v := a) _ 0 hb
     have he := Sem.piBody_instantiate1 (a := a) _ _ 0 hb
     rw [ih (e := B.instantiate1 a) op hi tail (by
-      rw [he]; exact (getApp_instantiate1_of_const headB).1) ρ,
-      he, (getApp_instantiate1_of_const headB).2, List.map_map, List.map_cons, pushList, piBody]
+      rw [he]; exact (Expr.getApp_instantiate1_of_const headB).1) ρ,
+      he, (Expr.getApp_instantiate1_of_const headB).2, List.map_map, List.map_cons, pushList, piBody]
     let xs := ds.map (eval N ψ σ ρ)
     have hlen : 0 + (ds.length + n) = 0 + (xs ++ fs).length := by
       rw [List.length_append, len, List.length_map]

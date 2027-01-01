@@ -280,7 +280,7 @@ theorem rescueInLoop_ans (C : Ctx lim eager env G r₀) {n : Name} {isK : Bool} 
   refine (unspecM_ans _ _).bind fun out s₁ h₁ => ?_
   obtain ⟨rfl, hs₁, -⟩ := unspecM_run hs he.ok h₁
   refine (outsideM_ans hs₁ fun s₂ hs₂ => ?_).bind fun _ _ _ => .pure _ _
-  exact .of_total (majorToCtorC_spec C.total hs₂ he.ws fun _ => ⟨m, h⟩)
+  exact .of_total (majorToCtorC_spec C.total C.henv hs₂ he.ws fun _ => ⟨m, h⟩)
 
 /-- **The preparation of a major premise answers** where the specification's does. -/
 theorem prepareInLoop_ans (C : Ctx lim eager env G r₀) {n : Name} {isK : Bool} {rules : List RecRule}
@@ -357,7 +357,7 @@ theorem prepareInLoop_ans (C : Ctx lim eager env G r₀) {n : Name} {isK : Bool}
     · split
       · exact .pure _ _
       · exact rescueInLoop_ans C hs he h₁
-    obtain ⟨hst₁, hOK₁, hl₁, hb₁, hp₁⟩ := firstView_run C.sound C.loops.keeps hs he hop hr₁
+    obtain ⟨hst₁, hOK₁, hl₁, hb₁, hp₁⟩ := firstView_run C.sound C.henv C.loops.keeps hs he hop hr₁
     have h₁' : majorToCtor (.verified lim) (pureFns (.verified lim) eager env) env d n false rules
         (unspec s.loops.specs major) = .ok E :=
       ok_le (majorToCtor.record_monotone _ (.verified lim) _ (fun _ _ h => h) env d n false rules _ _ _ C.le) h₁
@@ -381,8 +381,8 @@ theorem prepareInLoop_ans (C : Ctx lim eager env G r₀) {n : Name} {isK : Bool}
       · exact .pure _ _
       · refine (unspecM_ans _ _).bind fun out s₂ h₃ => ?_
         obtain ⟨rfl, hs₂, -⟩ := unspecM_run hst₁.ok hl₁.ok h₃
-        exact outsideM_ans hs₂ fun s₃ hs₃ => .of_total (majorIsProofC_spec C.total hs₃ hl₁.ws fun _ => ⟨b, h₂⟩)
-    obtain ⟨hst₂, hprf, -⟩ := isProofInLoop_run C.sound C.loops.keeps hst₁.ok hl₁ hr₂
+        exact outsideM_ans hs₂ fun s₃ hs₃ => .of_total (majorIsProofC_spec C.total C.henv hs₃ hl₁.ws fun _ => ⟨b, h₂⟩)
+    obtain ⟨hst₂, hprf, -⟩ := isProofInLoop_run C.sound C.henv C.loops.keeps hst₁.ok hl₁ hr₂
     have h₂' : majorIsProof (pureFns (.verified lim) eager env) env d rules (unspec s₁.loops.specs v₁.expr) =
         .ok b := ok_le (majorIsProof.record_monotone _ _ (fun _ _ h => h) env d rules _ _ _ C.le) h₂
     obtain rfl := Except.ok.inj (h₂'.symm.trans hprf)

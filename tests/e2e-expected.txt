@@ -1055,6 +1055,23 @@
 # by unfolding (good); the memoised pair must not help `⟨P, h⟩ ≡ ⟨Q, k⟩` (bad).
 0 irrel_onesided.ndjson
 1 irrel_onesided_bad.ndjson
+# fast_proof (proofs and propositions read off head symbols): proofs headed by a projection, at
+# the levels of its subject's structure, by a variable of a projection's type, by a bound
+# variable, and under a `let`; field types headed by a projection, a β-redex and a `let`.  The
+# bad ones are each data one misreading away from a proof: field 0 of `Box.{1}` (proj), a bound
+# variable one binder off (bound), a `let` with a proof for its value (let), and a unit-like test
+# at a field whose type is a projection into `Type` (unit).
+0 fast_proof.ndjson
+1 fast_proof_bad_proj.ndjson
+1 fast_proof_bad_bound.ndjson
+1 fast_proof_bad_let.ndjson
+1 fast_proof_bad_unit.ndjson
+# head_infer: heads without an answer until one inference supplies it (`headIsProof`): the sort of
+# a constant's stored type at its own level parameters, the levels of a projection's structure
+# behind a definition.  The bad ones are the same at level 1, where the terms are data.
+0 head_infer.ndjson
+1 head_infer_bad_const.ndjson
+1 head_infer_bad_proj.ndjson
 # natop_arg_order.ndjson: the divergence audit's D15 regression (DESIGN.md
 # "THE DIVERGENCE AUDIT") — `Nat.add o (slow 80000) = Nat.add (id o)
 # (slow 80000)` with `o` opaque: official's reduce_bin_nat_op never

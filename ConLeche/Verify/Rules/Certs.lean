@@ -72,13 +72,29 @@ theorem defEqList_bridge (hd : DefEqBridge env r.defeq) :
       obtain ⟨hab, hrest⟩ := defEqList_step_inv h
       exact .cons (hd hab) (ih hrest)
 
-/-- `proofIrrel` on the left side ⇒ `DefEq.proofIrrel` (`proofIrrel_inv`). -/
+/-- `isPropType` ⇒ `PropTy` (`isPropType_inv`). -/
+theorem isPropType_bridge (hw : WhnfBridge env r.whnf)
+    (hio : InferIOBridge env r.inferIO) {d : Nat} {T : Expr}
+    (h : isPropType r env d T = .ok true) : PropTy env d T := by
+  rcases isPropType_inv h with hf | ⟨tt, u, htt, hwt, hu⟩
+  · exact .fast hf
+  · exact .sort (hio htt) (hw hwt) hu
+
+/-- `proofIrrel` ⇒ `ProofTm` (`proofIrrel_inv`, `headIsProof_inv`). -/
+theorem proofTm_bridge (hw : WhnfBridge env r.whnf) (hio : InferIOBridge env r.inferIO)
+    {d : Nat} {a : Expr} (h : proofIrrel r env d a = .ok true) : ProofTm env d a := by
+  rcases proofIrrel_inv h with h | h | ⟨ta, hta, hp⟩
+  · exact .fast h
+  · rcases headIsProof_inv h with ⟨cv, us, t, l, hq, ht, hl, hp⟩ |
+      ⟨e, S, tbl, pw, te, w, us, hq, ht, hwh, hus, hp⟩
+    · exact .const hq (hio ht) (hw hl) hp
+    · exact .proj hq (hio ht) (hw hwh) hus hp
+  · exact .type (hio hta) (isPropType_bridge hw hio hp)
+
+/-- `proofIrrel` on the left side ⇒ `DefEq.proofIrrel`. -/
 theorem proofIrrel_bridge (hw : WhnfBridge env r.whnf) (hio : InferIOBridge env r.inferIO)
-    {d : Nat} {a b : Expr}
-    (h : proofIrrel r d a = .ok true) :
-    DefEq env d a b := by
-  obtain ⟨ta, sta, uT, hta, hsta, hwsta, huT⟩ := proofIrrel_inv h
-  exact .proofIrrel (hio hta) (hio hsta) (hw hwsta) huT
+    {d : Nat} {a b : Expr} (h : proofIrrel r env d a = .ok true) : DefEq env d a b :=
+  .proofIrrel (proofTm_bridge hw hio h)
 
 /-- `propIrrel` ⇒ `DefEq.proofFast` (at either side) or `DefEq.proofIrrel`
 (`propIrrel_inv`). -/
@@ -86,10 +102,10 @@ theorem propIrrel_bridge (hw : WhnfBridge env r.whnf) (hio : InferIOBridge env r
     {d : Nat} {a b : Expr}
     (h : propIrrel r env d a b = .ok true) :
     DefEq env d a b := by
-  rcases propIrrel_inv h with (hfa | hfb) | ⟨ta, sta, uT, hta, hsta, hwsta, huT⟩
+  rcases propIrrel_inv h with (hfa | hfb) | h
   · exact .proofFast hfa
   · exact .symm (.proofFast hfb)
-  · exact .proofIrrel (hio hta) (hio hsta) (hw hwsta) huT
+  · exact proofIrrel_bridge hw hio h
 
 /-- `structEtaCertWith` at a given head-normal type ⇒ `DefEq.structEta`
 (`structEtaCertWith_inv`).  The two runs that produced `wtb` are
@@ -144,29 +160,19 @@ theorem structEtaCert_bridge (hw : WhnfBridge env r.whnf)
   · exact .etaExpand hna hnb (hio hta) (hio htb)
       (hd hde) (structEtaExpand_bridge hw hd hio k d hex)
 
-/-- `isPropType` ⇒ the proposition premises (`isPropType_inv`). -/
-theorem isPropType_bridge (hw : WhnfBridge env r.whnf)
-    (hio : InferIOBridge env r.inferIO) {d : Nat} {T : Expr}
-    (h : isPropType r d T = .ok true) :
-    ∃ tt u, Infer env .io d T tt ∧ Red env d tt (.sort u) ∧
-      Level.isEquiv u .zero = true := by
-  obtain ⟨tt, u, htt, hwt, hu⟩ := isPropType_inv h
-  exact ⟨tt, u, hio htt, hw hwt, hu⟩
-
 /-- `unitLikeFields` ⇒ `UnitFields`, given the field test's bridge. -/
 theorem unitLikeFields_bridge (hw : WhnfBridge env r.whnf)
     (hio : InferIOBridge env r.inferIO) {ul : Nat → Expr → CheckM Bool}
     (hul : ∀ {d : Nat} {e : Expr}, ul d e = .ok true → UnitLike env d e) :
     ∀ (n d : Nat) {t : Expr},
-      unitLikeFields r ul n d t = .ok true →
+      unitLikeFields r env ul n d t = .ok true →
       UnitFields env d t n
   | 0, _, _, _ => .nil
   | n + 1, d, t, h => by
     obtain ⟨dom, body, rfl, hok, hrest⟩ := unitLikeFields_succ_inv h
     have ih := unitLikeFields_bridge hw hio hul n (d + 1) hrest
     rcases hok with hp | hu
-    · obtain ⟨tt, u, htt, hr, hz⟩ := isPropType_bridge hw hio hp
-      exact .prop htt hr hz ih
+    · exact .prop (isPropType_bridge hw hio hp) ih
     · exact .unit (hul hu) ih
 
 /-- `unitLikeStruct` ⇒ the `struct` rule (`unitLikeStruct_inv`),

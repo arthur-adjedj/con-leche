@@ -34,6 +34,9 @@ checker does):
   their η-expansion along the type's binders (task #515).
 * `RecEtaTele env d f T e` — a side η-expanded along its type and
   reduced, abstracted back to a λ (task #632).
+* `PropTy env d T`, `ProofTm env d a` — official's `is_prop` and `is_proof`: the
+  head-symbol reader's answer, or what an inference says (the sort of the type, what is missing
+  at the term's head).
 * `UnitLike env d T`, `UnitFields env d tele n` — official's
   `is_unit_like` (task #515): a ∀ with a unit-like codomain, or an η
   family whose fields (possibly none) are propositions or unit-like.
@@ -272,11 +275,10 @@ inductive Red (env : Env) : Nat → Expr → Expr → Prop where
   major's io-inferred, head-normalised type, scope-guarded, type-checked against the
   major's type (official's check; it decides whether the rescue fires; its two `tf`
   premises are not needed for consistency, `Red.rescueK_sound` reads neither, task #552),
-  and equated to the major by proof irrelevance.  The last four premises are that
-  `proofIrrel` run on the major: its io type's io sort reduces to `Prop`, so the
-  major is a proof — the point at every valuation, about which a
+  and equated to the major by proof irrelevance.  The last premise is that
+  `proofIrrel` run on the major (`ProofTm`): the major is a proof — the point at every valuation, about which a
   reduction claims nothing (task #342 L18). -/
-  | rescueK {d : Nat} {major tm tmaj fab tf tp ttp : Expr} {v : Level} {recName : Name}
+  | rescueK {d : Nat} {major tm tmaj fab tf : Expr} {recName : Name}
       {cv : ConstantVal} {mI rP : Nat} {isK : Bool} {rl : RecRule} {cvj : ConstantVal}
       {cnP cnF : Nat} {T : Name} {ust : List Level} {cvT : ConstantVal}
       {caps : IndCaps} :
@@ -292,8 +294,7 @@ inductive Red (env : Env) : Nat → Expr → Expr → Prop where
       fab.wscopedB d = true → fab.looseBVarsBounded 0 = true →
       fab.fvarLeaves.all (fun l => major.fvarLeaves.contains l) = true →
       Infer env .io d fab tf → DefEq env d tmaj tf →
-      Infer env .io d major tp → Infer env .io d tp ttp →
-      Red env d ttp (.sort v) → Level.isEquiv v .zero = true →
+      ProofTm env d major →
       Red env d major fab
   /-- **The structure-η rescue** (`majorToCtor`'s η branch,
   `Kernel/Core.lean`; official `to_cnstr_when_structure`): at an
@@ -434,18 +435,13 @@ inductive DefEq (env : Env) : Nat → Expr → Expr → Prop where
       isProofFast env.find? env.findTable? a = true →
       DefEq env d a b
   /-- **Proof irrelevance** (`propIrrel`'s slow arm, `Kernel/Core.lean`,
-  and `proofIrrel`): `a`'s io-inferred type has io-inferred sort `Prop`.
+  and `proofIrrel`): `a` is a proof (`ProofTm`).
   Nothing is asked of `b`.  Where the two sides have one type, `b` is a
   proof of the same proposition; where they do not, the rule relates a
   proof to an arbitrary term, and claims nothing (`DefEqSem` is about two
-  sides that are not the point).  At the io
-  grade the hereditary claim needs the type's syntactic sort: a ∀ whose
-  sort is `Prop` has a body whose sort is `Prop` (the fragment's
-  `eq_pt_of_IORel_prop`). -/
-  | proofIrrel {d : Nat} {a ta tta b : Expr} {u : Level} :
-      Infer env .io d a ta → Infer env .io d ta tta →
-      Red env d tta (.sort u) → Level.isEquiv u .zero = true →
-      DefEq env d a b
+  sides that are not the point). -/
+  | proofIrrel {d : Nat} {a b : Expr} :
+      ProofTm env d a → DefEq env d a b
   /-- **Structure η** (`structEtaCert` → `structEtaCertWith`,
   `Kernel/Core.lean`): `a` is a fully applied constructor of an
   η-capable stored structure, its projection table's constructor, `b`'s
@@ -542,6 +538,42 @@ inductive DefEqExpand (env : Env) : Nat → Expr → Expr → Expr → Prop wher
         (body.instantiate1 (.fvar d dom)) →
       DefEqExpand env d a b (.forallE dom body)
 
+/-- **A proposition** (`isPropType`, `Kernel/Core.lean`; official's `is_prop`).  Either way
+the claim is about the type's io claim (`PropPt`, `ConLeche/Model/Rules/Motive.lean`), whose
+hereditary half needs the type's syntax: a ∀ whose sort is `Prop` has a body whose sort is
+`Prop` (the fragment's `eq_pt_of_IORel_prop`). -/
+inductive PropTy (env : Env) : Nat → Expr → Prop where
+  /-- The head-symbol reader says "a proposition at every valuation"
+  (`propPt_of_isPropFast`). -/
+  | fast {d : Nat} {T : Expr} :
+      isPropFast env.find? env.findTable? T = true → PropTy env d T
+  /-- The io-inferred type reduces to a sort equivalent to `Prop`. -/
+  | sort {d : Nat} {T tt : Expr} {u : Level} :
+      Infer env .io d T tt → Red env d tt (.sort u) →
+      Level.isEquiv u .zero = true → PropTy env d T
+
+/-- **A proof** (`proofIrrel`, `Kernel/Core.lean`; official's `is_proof`). -/
+inductive ProofTm (env : Env) : Nat → Expr → Prop where
+  /-- The head-symbol reader says "a proof at every valuation" (`prf_of_isProofFast`). -/
+  | fast {d : Nat} {a : Expr} :
+      isProofFast env.find? env.findTable? a = true → ProofTm env d a
+  /-- The io-inferred type is a proposition. -/
+  | type {d : Nat} {a ta : Expr} :
+      Infer env .io d a ta → PropTy env d ta → ProofTm env d a
+  /-- The head is a constant whose stored type, io-inferred at the constant's own level
+  parameters, has a sort that is `Prop` at the use's levels (`headIsProof`). -/
+  | const {d : Nat} {a t : Expr} {cv : ConstantVal} {us : List Level} {l : Level} :
+      headQuery env.find? env.findTable? (proofHead a) = some (.sortOf cv us) →
+      Infer env .io 0 cv.type t → Red env 0 t (.sort l) →
+      (Level.substPW cv.levelParams us (Level.zeronessOf l)).isProp = true → ProofTm env d a
+  /-- The head is a projection whose field's stored type is a proposition at the levels of the
+  subject's io-inferred, head-normalised type (`headIsProof`). -/
+  | proj {d : Nat} {a e te w : Expr} {S : Name} {tbl : ProjTable} {pw : PropWhen}
+      {us : List Level} :
+      headQuery env.find? env.findTable? (proofHead a) = some (.levelsOf e S tbl pw) →
+      Infer env .io d e te → Red env d te w → residualLevels S tbl (some w) = some us →
+      (Level.substPW tbl.levelParams us pw).isProp = true → ProofTm env d a
+
 /-- **A unit-like type** (`unitLikeLoop`, `Kernel/Core.lean`; official's
 `is_unit_like`): its reduct is a ∀ whose opened codomain is unit-like, or
 an instance of a stored η family whose constructor's fields, at the
@@ -559,14 +591,12 @@ inductive UnitLike (env : Env) : Nat → Expr → Prop where
 
 /-- **The fields of a unit-like instance** (`unitLikeFields`,
 `Kernel/Core.lean`): each of the first `n` binders of the telescope has
-a type that is a proposition (its io-inferred type reduces to a sort
-equivalent to `Prop`, official's `is_prop`) or unit-like, the binder
+a type that is a proposition (`PropTy`) or unit-like, the binder
 opened at a fresh variable before the next. -/
 inductive UnitFields (env : Env) : Nat → Expr → Nat → Prop where
   | nil {d : Nat} {tele : Expr} : UnitFields env d tele 0
-  | prop {d n : Nat} {dom body tt : Expr} {u : Level} :
-      Infer env .io d dom tt → Red env d tt (.sort u) →
-      Level.isEquiv u .zero = true →
+  | prop {d n : Nat} {dom body : Expr} :
+      PropTy env d dom →
       UnitFields env (d + 1) (body.instantiate1 (.fvar d dom)) n →
       UnitFields env d (.forallE dom body) (n + 1)
   | unit {d n : Nat} {dom body : Expr} :

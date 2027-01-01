@@ -180,4 +180,18 @@ theorem Expr.instantiateLevelParams_self (ks : List Name) :
   induction e <;>
     simp_all [Expr.instantiateLevelParams, Level.subst_param_self, hmap]
 
+/-- A spine's arguments keep their level parameters defined. -/
+theorem allLevelParamsDefined_getAppArgs {ps : List Name} :
+    ∀ {e : Expr}, e.allLevelParamsDefined ps = true →
+      ∀ a ∈ e.getAppArgs, a.allLevelParamsDefined ps = true
+  | .app f x, h, a, ha => by
+    simp only [Expr.allLevelParamsDefined, Bool.and_eq_true] at h
+    simp only [Expr.getAppArgs, List.mem_append, List.mem_singleton] at ha
+    rcases ha with ha | rfl
+    · exact allLevelParamsDefined_getAppArgs h.1 a ha
+    · exact h.2
+  | .bvar _, _, _, ha | .fvar _ _, _, _, ha | .sort _, _, _, ha | .const _ _, _, _, ha
+  | .lam _ _, _, _, ha | .forallE _ _, _, _, ha | .letE _ _ _, _, _, ha
+  | .lit _, _, _, ha | .proj _ _ _, _, _, ha => by simp [Expr.getAppArgs] at ha
+
 end ConLeche

@@ -175,8 +175,7 @@ theorem reduceNat_bridge (hw : WhnfBridge env r.whnf)
 
 /-- `majorToCtor` ⇒ `Red.refl` or one of the two rescues
 (`majorToCtor_inv`; the K rescue's proof-irrelevance
-certificate becomes the four "the major is a proof" premises through
-`proofIrrel_inv`).
+certificate becomes the "the major is a proof" premise, `proofTm_bridge`).
 
 **`hrec`**: the two `Red.rescue*` rules open with `env.find? recName
 = some (.recInfo cv mI rP isK [rl])` — the rule bit `isK` is
@@ -198,12 +197,10 @@ theorem majorToCtor_bridge (hw : WhnfBridge env r.whnf)
   rcases harm with ⟨hk, hlps, hle, rfl, ⟨tf, htf, hdq⟩, hpirr⟩ |
     ⟨tbl, heta, hlen, hlps, rfl⟩
   · -- the `proofIrrel major` run: a proof
-    obtain ⟨tb, stb, vT, htb, hstb, hwstb, hvT⟩ :=
-      proofIrrel_inv (hpirr rfl)
     exact .rescueK hfr hk hfj hfT (hio hinf) (hw hwh) hfn
       hlps hle rfl hsc1 hsc2 hsc3
-      (hio htf) (hd hdq) (hio htb)
-      (hio hstb) (hw hwstb) hvT
+      (hio htf) (hd hdq)
+      (proofTm_bridge hw hio (hpirr rfl))
   · exact .rescueEta hfr hfj hfT heta (hio hinf) (hw hwh)
       hfn hlen hlps rfl hsc1 hsc2 hsc3
 

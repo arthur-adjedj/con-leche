@@ -427,20 +427,28 @@ ConLeche.instDecidableEqName
 # ConLeche.Kernel.NatHash — the runtime's hash of a literal (`@[extern "lean_nat_hash"]`, lean4#16146), once per literal node at construction
 ConLeche.natHash
 
-# ConLeche.Kernel.PropRead — propIrrelI's fast arms: head-only reads of spines and telescopes (they are that fast path)
-ConLeche.Expr.binderDom
+# ConLeche.Kernel.PropRead — the head-symbol readers of propIrrelI, proofIrrelI, headIsProofI and isPropTypeI: head-only reads of spines and telescopes (they are that fast path)
 ConLeche.Expr.numArgs
 ConLeche.Expr.peelPis
+ConLeche.fieldBinders
+ConLeche.fieldSortPWFast
 ConLeche.headProofPW
+ConLeche.headQuery
 ConLeche.headTypePW
 ConLeche.isProofFast
 ConLeche.lamProj?
 ConLeche.notProofFast
 ConLeche.peelPisW
-ConLeche.proofPW
+ConLeche.piBinders
+ConLeche.projPW
+ConLeche.proofHead
+ConLeche.proofPWGo
+ConLeche.proofPWHead
+ConLeche.residualLevels
 ConLeche.residualPW
-ConLeche.typeSortPW
+ConLeche.structLevels
 ConLeche.typeSortPWGo
+ConLeche.typeSortPWHead
 ConLeche.unwrapIdDefs
 
 # ConLeche.Kernel.PropWhen — the PropWhen datum's small operations

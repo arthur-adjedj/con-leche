@@ -758,17 +758,48 @@ the recursor has indices). -/
     | _ => pure false
   | _ => pure false
 
-/-- Twin of `proofIrrel`. -/
-@[specialize] def proofIrrelI (r : CoreFnsC) (depth : Nat) (a : Expr) :
+/-- Twin of `isPropType`. -/
+@[specialize] def isPropTypeI (fe : FEnv) (r : CoreFnsC) (depth : Nat) (T : Expr) :
     CheckCM Bool := do
-  let ta ← r.infer true depth a
-  let tta ← r.infer true depth ta
-  let wtta ← r.whnf depth tta
-  match wtta with
-  | .sort uT => do
-    let z ← pure .zero
-    isEquivLM uT z
-  | _ => pure false
+  match typeSortPW fe.find? fe.findTable? T with
+  | some pw => pure pw.isProp
+  | none => do
+    let tt ← r.infer true depth T
+    let w ← r.whnf depth tt
+    match w with
+    | .sort u => do
+      let z ← pure .zero
+      isEquivLM u z
+    | _ => pure false
+
+/-- Twin of `headIsProof`. -/
+@[specialize] def headIsProofI (fe : FEnv) (r : CoreFnsC) (depth : Nat) (a : Expr) :
+    CheckCM (Option Bool) := do
+  match headQuery fe.find? fe.findTable? (proofHead a) with
+  | some (.sortOf cv us) => do
+    let tt ← r.infer true 0 cv.type
+    let w ← r.whnf 0 tt
+    match w with
+    | .sort l => pure (some (Level.substPW cv.levelParams us (Level.zeronessOf l)).isProp)
+    | _ => pure none
+  | some (.levelsOf e S tbl pw) => do
+    let te ← r.infer true depth e
+    let w ← r.whnf depth te
+    pure ((residualLevels S tbl (some w)).map fun us =>
+      (Level.substPW tbl.levelParams us pw).isProp)
+  | none => pure none
+
+/-- Twin of `proofIrrel`. -/
+@[specialize] def proofIrrelI (fe : FEnv) (r : CoreFnsC) (depth : Nat) (a : Expr) :
+    CheckCM Bool := do
+  match proofPW fe.find? fe.findTable? a with
+  | some pw => pure pw.isProp
+  | none => do
+    match ← headIsProofI fe r depth a with
+    | some v => pure v
+    | none => do
+      let ta ← r.infer true depth a
+      isPropTypeI fe r depth ta
 
 /-- Twin of `propIrrel` (task #168): the hoisted `Prop`-branch test
 with both head-symbol arms.  Ungated since 2026-09-06 — the readers
@@ -779,15 +810,7 @@ run in both modes, so this body takes no `CheckMode` at all. -/
     pure false
   else if isProofFast fe.find? fe.findTable? a || isProofFast fe.find? fe.findTable? b then
     pure true
-  else
-  let ta ← r.infer true depth a
-  let tta ← r.infer true depth ta
-  let wtta ← r.whnf depth tta
-  match wtta with
-  | .sort uT => do
-    let z ← pure .zero
-    isEquivLM uT z
-  | _ => pure false
+  else proofIrrelI fe r depth a
 
 /-- Twin of `structEtaCertWith`. -/
 @[specialize] def structEtaCertWithI (fe : FEnv) (r : CoreFnsC) (depth : Nat)
@@ -862,39 +885,25 @@ run in both modes, so this body takes no `CheckMode` at all. -/
     else pure false
   | none => pure false
 
-/-- Twin of `isPropType`. -/
-@[specialize] def isPropTypeI (r : CoreFnsC) (depth : Nat) (T : Expr) : CheckCM Bool := do
-  let tt ← r.infer true depth T
-  let w ← r.whnf depth tt
-  match w with
-  | .sort u => do
-    let z ← pure .zero
-    isEquivLM u z
-  | _ => pure false
-
 /-- Twin of `majorIsProof`. -/
 @[specialize] def majorIsProofI (fe : FEnv) (r : CoreFnsC) (depth : Nat) (rules : List RecRule)
     (m : Expr) :
     CheckCM Bool := do
   if rulesNeverZero fe.find? rules then pure false
-  else if notProofFast fe.find? fe.findTable? m then pure false
-  else if isProofFast fe.find? fe.findTable? m then pure true
-  else do
-    let t ← r.infer true depth m
-    isPropTypeI r depth t
+  else proofIrrelI fe r depth m
 
 /-- Twin of `unitLikeFields`, `ul` the test of a field's type
 (`unitLikeLoopI` at the loop's remaining fuel). -/
-@[specialize] def unitLikeFieldsI (r : CoreFnsC) (ul : Nat → Expr → CheckCM Bool) :
+@[specialize] def unitLikeFieldsI (fe : FEnv) (r : CoreFnsC) (ul : Nat → Expr → CheckCM Bool) :
     Nat → Nat → Expr → CheckCM Bool
   | 0, _, _ => pure true
   | n + 1, depth, .forallE dom body => do
-    if ← isPropTypeI r depth dom then do
+    if ← isPropTypeI fe r depth dom then do
       let body' ← inst1M body (.fvar depth dom)
-      unitLikeFieldsI r ul n (depth + 1) body'
+      unitLikeFieldsI fe r ul n (depth + 1) body'
     else if ← ul depth dom then do
       let body' ← inst1M body (.fvar depth dom)
-      unitLikeFieldsI r ul n (depth + 1) body'
+      unitLikeFieldsI fe r ul n (depth + 1) body'
     else pure false
   | _ + 1, _, _ => pure false
 
@@ -902,7 +911,7 @@ run in both modes, so this body takes no `CheckMode` at all. -/
 @[specialize] def unitLikeStructI (fe : FEnv) (r : CoreFnsC) (ul : Nat → Expr → CheckCM Bool)
     (depth : Nat) (w : Expr) : CheckCM Bool :=
   match unitLikeShapeF fe w with
-  | some (tele, n) => unitLikeFieldsI r ul n depth tele
+  | some (tele, n) => unitLikeFieldsI fe r ul n depth tele
   | none => pure false
 
 /-- Twin of `unitLikeLoop`. -/
@@ -1029,7 +1038,7 @@ major` where none does. -/
                   -- `.trusted`
                   let tfab ← r.infer true depth fab
                   if ← r.defeq depth tmaj tfab then
-                    if ← certAtI mode (proofIrrelI r depth major) then
+                    if ← certAtI mode (proofIrrelI fe r depth major) then
                       pure (ctorViewC fe fab)
                     else pure (.stuck major)
                   else pure (.stuck major)
@@ -1544,7 +1553,7 @@ alone until its arguments are there, at the head of a body (`body`) also where t
   else if ← structEtaCertI fe r depth a b then pure true
   else if ← structEtaCertI fe r depth b a then pure true
   else if ← structUnitCertI fe r depth a b then pure true
-  else proofIrrelI r depth a
+  else proofIrrelI fe r depth a
 
 /-- Peel loop of `whnfAppI`: `t` is the raw (unsubstituted) lambda body
 after the binders consumed so far, their arguments the spine range
@@ -2543,8 +2552,9 @@ theorem iotaCertsFullIAux.record_monotone {γ : Sort u} [PartialOrder γ] (r : �
   record_monotone_aux r hr depth _ ty acc args (Nat.le_refl _)
 
 attribute [record_monotone]
-  iotaCertsFullI defEqListI iotaIndexOkI defeqSpineI proofIrrelI propIrrelI structEtaCertWithI
-  structEtaFullI structEtaExpandI structEtaCertI isPropTypeI majorIsProofI unitLikeFieldsI
+  iotaCertsFullI defEqListI iotaIndexOkI defeqSpineI isPropTypeI headIsProofI proofIrrelI propIrrelI
+  structEtaCertWithI
+  structEtaFullI structEtaExpandI structEtaCertI majorIsProofI unitLikeFieldsI
   unitLikeStructI unitLikeLoopI structUnitCertI etaCertI formerSortLoopI formerNeverZeroI
   iotaCase3I majorToCtorI prepareMajorI iotaRecI iotaRecAtI rescueInLoopI prepareInLoopI
   iotaInLoopI iotaAtI normBodyI

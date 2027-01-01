@@ -30,16 +30,23 @@ theorem Level.isEquiv_succ_zero {u : Level} : Level.isEquiv (.succ u) .zero ≠ 
   have := ConLeche.Level.isEquiv_sound h (fun _ => 0)
   simp [ConLeche.Level.eval] at this
 
-/-- A `∀`'s io-inferred type's io-inferred type never reduces to `Prop`. -/
-private theorem forallE_not_proof {d : Nat} {A B ta tta : Expr} {u : Level}
-    (h₁ : Infer env .io d (.forallE A B) ta) (h₂ : Infer env .io d ta tta)
-    (h₃ : Red env d tta (.sort u)) (h₄ : Level.isEquiv u .zero = true) : False := by
+/-- A `∀` is no proof: its io-inferred type, a sort, is no proposition, and its head is itself, never a proof. -/
+private theorem forallE_not_proof {d : Nat} {A B : Expr}
+    (h : ProofTm env d (.forallE A B)) : False := by
+  cases h with
+  | fast h => simp [isProofFast, proofPW, proofPWGo, headProofPW, PropWhen.isProp] at h
+  | const hq => exact nomatch hq
+  | proj hq => exact nomatch hq
+  | type h₁ h₂ =>
   obtain ⟨v, rfl⟩ := Infer.sort_of_rigid h₁ trivial
-  cases h₂
-  have := Red.rigid h₃ trivial
-  simp only [Expr.sort.injEq] at this
-  subst this
-  exact Level.isEquiv_succ_zero h₄
+  cases h₂ with
+  | fast h => simp [isPropFast, typeSortPW, typeSortPWGo, PropWhen.isProp] at h
+  | sort h₂ h₃ h₄ =>
+    cases h₂
+    have := Red.rigid h₃ trivial
+    simp only [Expr.sort.injEq] at this
+    subst this
+    exact Level.isEquiv_succ_zero h₄
 
 /-- A `∀`'s io-inferred type, reduced, is a sort. -/
 private theorem forallE_type_red {d : Nat} {A B ta wta : Expr}
@@ -108,9 +115,9 @@ private theorem defEq_piPair : ∀ {d : Nat} {a b : Expr}, DefEq env d a b → P
   | _, _, _, .proj _ => trivial
   | _, _, _, .eta .. => trivial
   | _, a, _, .proofFast hp => by
-    cases a <;> first | trivial | simp [isProofFast, proofPW, headProofPW, PropWhen.isProp] at hp
-  | _, a, _, .proofIrrel h₁ h₂ h₃ h₄ => by
-    cases a <;> first | trivial | exact (forallE_not_proof h₁ h₂ h₃ h₄).elim
+    cases a <;> first | trivial | simp [isProofFast, proofPW, proofPWGo, headProofPW, PropWhen.isProp] at hp
+  | _, a, _, .proofIrrel h => by
+    cases a <;> first | trivial | exact (forallE_not_proof h).elim
   | _, a, _, .structEta _ _ hfn .. => by
     cases a <;> first | trivial | exact absurd hfn (IsRigid.not_const (e := .forallE _ _) trivial)
   | _, a, _, .unitLike h₁ h₂ _ hu .. => by

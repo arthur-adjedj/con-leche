@@ -544,7 +544,7 @@ theorem stuckIrrelC_spec (ih : SSimC Tot (.verified lim) eager env G r₀) (henv
         stuckIrrel (.verified lim) G env d a b = .ok v; FailsOnly Tot⦄ := by
   sym only [conleche_grind, stuckIrrel] =>
     vcgen [stuckIrrelI.eq_def, recEtaCertC_spec ih henv, structEtaCertC_spec ih,
-      structUnitCertC_spec ih henv, proofIrrelC_spec ih] <;> finish
+      structUnitCertC_spec ih henv, proofIrrelC_spec ih henv] <;> finish
 
 /-- One head-normalization step simulates its pure mirror.  The head is a
 variable with its equation `hh`: the loop passes its `have h := i.getAppFn`,

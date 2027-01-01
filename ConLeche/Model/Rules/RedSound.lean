@@ -150,6 +150,15 @@ theorem Frame.zeta {d : Nat} {ty v body : Expr} (hf : Frame d (.letE ty v body))
   obtain ⟨hfr, hsubr⟩ := Frame.inst hws.2.2 hb.2 (fun l hl => hLb l (hsb l hl)) hfv
   exact ⟨hfv, hsv, hfr, fun l hl => (hsubr l hl).elim (hsb l) (hsv l)⟩
 
+/-- A `let`'s type's frame. -/
+theorem Frame.letTy {d : Nat} {ty v body : Expr} (hf : Frame d (.letE ty v body)) :
+    Frame d ty ∧ LeavesSub ty (.letE ty v body) := by
+  obtain ⟨hws, hb, hLb⟩ := hf
+  simp only [Expr.WScoped] at hws
+  simp only [Expr.looseBVarsBounded, Bool.and_eq_true] at hb
+  have hsub : LeavesSub ty (.letE ty v body) := fun l hl => by simp [Expr.fvarLeaves, hl]
+  exact ⟨⟨hws.1, hb.1.1, fun l hl => hLb l (hsub l hl)⟩, hsub⟩
+
 /-- **ζ**: a `let` and its reduct have one value at every valuation (`eval_zeta`), and with
 the value graded the reduct is graded (`WD_zeta`). -/
 theorem Red.zeta_soundU {d : Nat} {ty v body : Expr} :
@@ -157,7 +166,7 @@ theorem Red.zeta_soundU {d : Nat} {ty v body : Expr} :
   intro hf
   obtain ⟨hfv, -, hfr, hsub⟩ := Frame.zeta hf
   exact ⟨hfr, hsub, fun σ _ hg =>
-    ⟨((WD_zeta hfv.2.1).mp hg).2, eval_zeta hfv.2.1 ρ₀⟩⟩
+    ⟨((WD_zeta hfv.2.1).mp hg).2.2, eval_zeta hfv.2.1 ρ₀⟩⟩
 
 theorem Red.zeta_sound {d : Nat} {ty v body : Expr} :
     RedSem M φ d (.letE ty v body) (body.instantiate1 v) := Red.zeta_soundU.cond

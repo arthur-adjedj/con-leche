@@ -91,10 +91,10 @@ theorem eval_instE_unused {e : Expr} {i : Nat} (h : e.hasLooseBVar i = false) (x
     have agree := fun z => db hb (push z ρ)
     simp only [eval_lam, eval_forallE, WD_lam, WD_forallE, (da ha ρ).1, (da ha ρ).2,
       push_instE, fun z => (agree z).1, fun z => (agree z).2, iff_self, and_self]
-  | letE t v b _ iv ib =>
+  | letE t v b it iv ib =>
     have ⟨ht, hb⟩ := Bool.or_eq_false_iff.mp h
-    have hv := (Bool.or_eq_false_iff.mp ht).2
-    simp only [eval_letE, WD_letE, (iv hv ρ).1, (iv hv ρ).2, push_instE,
+    have ⟨ha, hv⟩ := Bool.or_eq_false_iff.mp ht
+    simp only [eval_letE, WD_letE, (it ha ρ).1, (it ha ρ).2, (iv hv ρ).1, (iv hv ρ).2, push_instE,
       (ib hb (push _ ρ)).1, (ib hb (push _ ρ)).2, iff_self, and_self]
 
 end

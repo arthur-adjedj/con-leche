@@ -945,19 +945,36 @@ results.
 
 The checker reduces terms to weak-head normal form and uses reduction to
 compare terms for definitional equality. `whnfCore` performs β, ζ, ι,
-projection and quotient reduction; [`whnf`](https://github.com/leanprover/con-leche/blob/master/ConLeche/Kernel/Core.lean#L1121)
+projection and quotient reduction; [`whnf`](https://github.com/leanprover/con-leche/blob/master/ConLeche/Kernel/Core.lean#L1136)
 also unfolds definitions and reduces supported `Nat` operations on literals.
 Theorems are opaque: reduction never unfolds their values.
 
-[Definitional equality](https://github.com/leanprover/con-leche/blob/master/ConLeche/Kernel/Core.lean#L1791-L1809)
+[Definitional equality](https://github.com/leanprover/con-leche/blob/master/ConLeche/Kernel/Core.lean#L1806-L1824)
 uses lazy unfolding, function and structure η, proof irrelevance, and the
 inductive type's flags for unit-likeness and K-like reduction. A recursor of a
 K-like or η type, applied to fewer arguments than its major premise needs, is
 η-expanded and ι-reduced
-([`recEtaCert`](https://github.com/leanprover/con-leche/blob/master/ConLeche/Kernel/Core.lean#L952)). It tries easy
+([`recEtaCert`](https://github.com/leanprover/con-leche/blob/master/ConLeche/Kernel/Core.lean#L967)). It tries easy
 cases and proof irrelevance before head-normalizing the terms. For certain
 fully applied constructors of non-propositional types, it can head-normalize
 the other term immediately to compare constructor heads.
+
+To decide whether a term is a proof
+([`proofPW`](https://github.com/leanprover/con-leche/blob/master/ConLeche/Kernel/PropRead.lean#L396)), or a type a proposition
+([`typeSortPW`](https://github.com/leanprover/con-leche/blob/master/ConLeche/Kernel/PropRead.lean#L292)), the
+checker first tries to read the answer off the declared type of the head
+symbol, without inferring, instantiating or reducing anything. The head can be
+a constant, a free or bound variable, or a projection. A projection needs the
+universe levels of its structure, which are read off the head of the projected
+term in the same way
+([`structLevels`](https://github.com/leanprover/con-leche/blob/master/ConLeche/Kernel/PropRead.lean#L149)).
+
+Where the head of a term gives no answer, one inference can supply it
+([`headIsProof`](https://github.com/leanprover/con-leche/blob/master/ConLeche/Kernel/Core.lean#L289)):
+of the sort of a constant's stored type, or of the type of the term that a
+projection is applied to. Otherwise the checker infers the type of the term,
+and the sort of that type
+([`isPropType`](https://github.com/leanprover/con-leche/blob/master/ConLeche/Kernel/Core.lean#L277)).
 
 Universe levels are compared through a canonical normal form
 ([`Level.norm`](https://github.com/leanprover/con-leche/blob/master/ConLeche/Kernel/Level.lean#L277)). A level is the
@@ -1047,7 +1064,7 @@ says the same of its argument.
 ### Type inference
 
 The checker uses full inference for a declaration's own terms and
-[infer-only inference](https://github.com/leanprover/con-leche/blob/master/ConLeche/Kernel/Core.lean#L1316)
+[infer-only inference](https://github.com/leanprover/con-leche/blob/master/ConLeche/Kernel/Core.lean#L1331)
 for terms encountered during reduction and equality checking. Infer-only
 inference skips checks on application arguments, lambda domains, and
 let-expression types and values. Verified mode also compares the types of
@@ -1112,12 +1129,13 @@ instantiation and environment growth, are in the same module.
 
 ### The semantic invariant
 
-[`WellDenoted`](https://github.com/leanprover/con-leche/blob/master/ConLeche/Semantics/EvalWD.lean#L142-L161)
+[`WellDenoted`](https://github.com/leanprover/con-leche/blob/master/ConLeche/Semantics/EvalWD.lean#L142-L163)
 records the conditions the evaluation needs, recursively through an
-expression. For example, a binder's domain must evaluate to a type, and
-an application must apply either the proof point or a function graph to
-a member of its domain.
-[`FvarsOk`](https://github.com/leanprover/con-leche/blob/master/ConLeche/Semantics/EvalWD.lean#L654-L655)
+expression. For example, a binder's domain must evaluate to a type, an
+application must apply either the proof point or a function graph to
+a member of its domain, and the value of a let-expression must lie in the
+value of its type.
+[`FvarsOk`](https://github.com/leanprover/con-leche/blob/master/ConLeche/Semantics/EvalWD.lean#L661-L662)
 asks of a valuation that each free variable's value lies in the value of
 each of its type annotations; it is how the claims speak about a local
 context.
@@ -1160,7 +1178,7 @@ accommodates checks that infer-only mode omits.
 
 The proof factors the checker claims through a relational description
 of its operations. The
-[relations](https://github.com/leanprover/con-leche/blob/master/ConLeche/Rules/Rel.lean#L18-L47)
+[relations](https://github.com/leanprover/con-leche/blob/master/ConLeche/Rules/Rel.lean#L18-L50)
 describe reduction, definitional equality, inference and auxiliary
 checks on the checker's expressions. Their rules capture the checks
 needed for soundness while leaving dispatch details out.
@@ -1796,7 +1814,7 @@ structure-like member, or, where the record declares flags, of a member with
 Lean's kernel instead computes projection types from the constructor type when
 needed. For a projection from a propositional structure, the checker verifies
 the required proposition restrictions at the use, rather than storing them
-([`checkProjGuard`](https://github.com/leanprover/con-leche/blob/master/ConLeche/Kernel/Core.lean#L1169-L1179)).
+([`checkProjGuard`](https://github.com/leanprover/con-leche/blob/master/ConLeche/Kernel/Core.lean#L1184-L1194)).
 
 ### Lookup indexes and omitted values
 

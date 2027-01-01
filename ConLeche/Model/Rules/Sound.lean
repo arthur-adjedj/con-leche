@@ -48,7 +48,7 @@ private theorem pointOfNonPi {M : Name → List Nat → V} {g : Grade} {d : Nat}
 
 mutual
 
-theorem red_sound (m : EnvModel V env) (hin : RulesInputs m φ) :
+theorem red_sound {φ : Name → Nat} (m : EnvModel V env) (hin : RulesInputs m φ) :
     ∀ {d : Nat} {e e' : Expr}, Red env d e e' → RedSem m.M φ d e e'
   | _, _, _, .refl => Red.refl_sound
   | _, _, _, .trans h₁ h₂ => Red.trans_sound (red_sound m hin h₁) (red_sound m hin h₂)
@@ -77,17 +77,15 @@ theorem red_sound (m : EnvModel V env) (hin : RulesInputs m φ) :
       (fun h3 => certsF_sound m hin (hcertC h3)) hres
       (fun h3 hne => defEqList_sound m hin (hidx h3 hne)) (m.ctor_arity _ _ _ _ _ hctor)
   | _, _, _, .rescueK hrec hk hctor hind htm htmaj hthead hlv hnP hfab hws
-      hb hlv' _ _ htp http hv hv0 =>
+      hb hlv' _ _ hp =>
     Red.rescueK_sound m hrec hk hctor hind (infer_sound m hin htm)
-      (red_sound m hin htmaj) hthead hlv hnP hfab hws hb hlv' (infer_sound m hin htp)
-      (prop_pt_io m hin http rfl (infer_sound m hin http) hv (red_sound m hin hv)
-        (ConLeche.Level.isEquiv_sound hv0 φ))
+      (red_sound m hin htmaj) hthead hlv hnP hfab hws hb hlv' (proofTm_sound m hin hp)
   | _, _, _, .rescueEta hrec hctor hind heta htm htmaj hthead hlen hlv
       hfab hws hb hlv' =>
     Red.rescueEta_sound m hrec hctor hind heta (infer_sound m hin htm)
       (red_sound m hin htmaj) htmaj hthead hlen hlv hfab hws hb hlv'
 
-theorem defeq_sound (m : EnvModel V env) (hin : RulesInputs m φ) :
+theorem defeq_sound {φ : Name → Nat} (m : EnvModel V env) (hin : RulesInputs m φ) :
     ∀ {d : Nat} {a b : Expr}, DefEq env d a b → DefEqSem m.M φ d a b
   | _, _, _, .refl => DefEq.refl_sound
   | _, _, _, .symm h => DefEq.symm_sound (defeq_sound m hin h)
@@ -103,10 +101,7 @@ theorem defeq_sound (m : EnvModel V env) (hin : RulesInputs m φ) :
   | _, _, _, .app hf ha => DefEq.app_sound (defeq_sound m hin hf) (defeq_sound m hin ha)
   | _, _, _, .proj h => DefEq.proj_sound (defeq_sound m hin h)
   | _, _, _, .proofFast ha => DefEq.proofFast_sound m ha
-  | _, _, _, .proofIrrel hta htta hu hu0 =>
-    DefEq.proofIrrel_sound (infer_sound m hin hta)
-      (prop_pt_io m hin htta rfl (infer_sound m hin htta) hu (red_sound m hin hu)
-        (ConLeche.Level.isEquiv_sound hu0 φ))
+  | _, _, _, .proofIrrel hp => DefEq.proofIrrel_sound (proofTm_sound m hin hp)
   | _, _, _, .unitLike hta hwta hnA hu htb hwtb hnB hd =>
     DefEq.unitLike_sound (infer_sound m hin hta) (red_sound m hin hwta) hwta hnA
       (unitLike_sound m hin hu) (infer_sound m hin htb) (red_sound m hin hwtb) hwtb hnB
@@ -127,37 +122,52 @@ theorem defeq_sound (m : EnvModel V env) (hin : RulesInputs m φ) :
       hctor hlen hthead hind htbl heta hetaCtor htlen hlv hlps hus
       (defEqList_sound m hin hparams) (defEqList_sound m hin hfields)
 
-theorem recEtaTele_sound (m : EnvModel V env) (hin : RulesInputs m φ) :
+theorem recEtaTele_sound {φ : Name → Nat} (m : EnvModel V env) (hin : RulesInputs m φ) :
     ∀ {d : Nat} {f T e : Expr}, RecEtaTele env d f T e → RecEtaTeleSem m.M φ d f T e
   | _, _, _, _, .done hr hi hd =>
     RecEtaTele.done_sound (red_sound m hin hr) (infer_sound m hin hi) (defeq_sound m hin hd)
   | _, _, _, _, .step hr h =>
     RecEtaTele.step_sound (red_sound m hin hr) (recEtaTele_sound m hin h)
 
-theorem defEqExpand_sound (m : EnvModel V env) (hin : RulesInputs m φ) :
+theorem defEqExpand_sound {φ : Name → Nat} (m : EnvModel V env) (hin : RulesInputs m φ) :
     ∀ {d : Nat} {a b T : Expr}, DefEqExpand env d a b T → DefEqExpandSem m.M φ d a b T
   | _, _, _, _, .done h => DefEqExpand.done_sound (defeq_sound m hin h)
   | _, _, _, _, .step h => DefEqExpand.step_sound (defEqExpand_sound m hin h)
 
-theorem unitLike_sound (m : EnvModel V env) (hin : RulesInputs m φ) :
+theorem propTy_sound {φ : Name → Nat} (m : EnvModel V env) (hin : RulesInputs m φ) :
+    ∀ {d : Nat} {T : Expr}, PropTy env d T → PropPt m.M φ d T
+  | _, _, .fast h => propPt_of_isPropFast m h
+  | _, _, .sort htt hu hz =>
+    prop_pt_io m hin htt rfl (infer_sound m hin htt) hu (red_sound m hin hu)
+      (ConLeche.Level.isEquiv_sound hz φ)
+
+/-- A stored type's inference (`const`) is read at the valuation of the use's levels
+(`RulesInputs.at`). -/
+theorem proofTm_sound {φ : Name → Nat} (m : EnvModel V env) (hin : RulesInputs m φ) :
+    ∀ {d : Nat} {a : Expr}, ProofTm env d a → ProofPt m.M φ d a
+  | _, _, .fast h => fun _ σ hσ hw => prf_of_isProofFast m h σ hσ hw
+  | _, _, .type hta hp => ProofTm.type_sound (infer_sound m hin hta) (propTy_sound m hin hp)
+  | _, _, .const hq ht hr hp =>
+    ProofTm.const_sound m hq (infer_sound m (hin.at _) ht) (red_sound m (hin.at _) hr) hr hp
+  | _, _, .proj hq ht hr hl hp =>
+    ProofTm.proj_sound m hq (infer_sound m hin ht) (red_sound m hin hr) hr hl hp
+
+theorem unitLike_sound {φ : Name → Nat} (m : EnvModel V env) (hin : RulesInputs m φ) :
     ∀ {d : Nat} {T : Expr}, UnitLike env d T → UnitLikeSem m.M φ d T
   | _, _, .pi hr h => UnitLike.pi_sound (red_sound m hin hr) (unitLike_sound m hin h)
   | _, _, .struct hr hsh hf =>
     UnitLike.struct_sound m (red_sound m hin hr) hsh (unitFields_sound m hin hf)
 
-theorem unitFields_sound (m : EnvModel V env) (hin : RulesInputs m φ) :
+theorem unitFields_sound {φ : Name → Nat} (m : EnvModel V env) (hin : RulesInputs m φ) :
     ∀ {d : Nat} {tele : Expr} {n : Nat}, UnitFields env d tele n →
       UnitFieldsSem m.M φ d tele n
   | _, _, _, .nil => UnitFields.nil_sound
-  | _, _, _, .prop htt hu hz h =>
-    UnitFields.prop_sound
-      (prop_pt_io m hin htt rfl (infer_sound m hin htt) hu (red_sound m hin hu)
-        (ConLeche.Level.isEquiv_sound hz φ))
-      (unitFields_sound m hin h)
+  | _, _, _, .prop hp h =>
+    UnitFields.prop_sound (propTy_sound m hin hp) (unitFields_sound m hin h)
   | _, _, _, .unit hu h =>
     UnitFields.unit_sound (unitLike_sound m hin hu) (unitFields_sound m hin h)
 
-theorem defEqLams_sound (m : EnvModel V env) (hin : RulesInputs m φ) :
+theorem defEqLams_sound {φ : Name → Nat} (m : EnvModel V env) (hin : RulesInputs m φ) :
     ∀ {d : Nat} {a b : Expr}, DefEqLams env d a b → DefEqLamsSem m.M φ d a b
   | _, _, _, .refl => DefEqLams.refl_sound
   | _, _, _, .inner hty hbody ht₁ ht₂ ht =>
@@ -166,7 +176,7 @@ theorem defEqLams_sound (m : EnvModel V env) (hin : RulesInputs m φ) :
   | _, _, _, .outer hty hbody =>
     DefEqLams.outer_sound (defeq_sound m hin hty) (defEqLams_sound m hin hbody)
 
-theorem infer_sound (m : EnvModel V env) (hin : RulesInputs m φ) :
+theorem infer_sound {φ : Name → Nat} (m : EnvModel V env) (hin : RulesInputs m φ) :
     ∀ {g : Grade} {d : Nat} {e t : Expr}, Infer env g d e t → InferSem m.M φ g d e t
   | _, _, _, _, .sort => Infer.sort_sound.toSem
   | _, _, _, _, .fvar h => (Infer.fvar_sound h).toSem
@@ -182,8 +192,10 @@ theorem infer_sound (m : EnvModel V env) (hin : RulesInputs m φ) :
   | _, _, _, _, .lam hs hu hbt =>
     Infer.lam_soundG (fun hg => infer_sound m hin (hs hg))
       (fun hg => red_sound m hin (hu hg)) (infer_sound m hin hbt)
-  | _, _, _, _, .letE _ _ htv _ hb =>
-    Infer.letE_soundG (fun hg => infer_sound m hin (htv hg)) (infer_sound m hin hb)
+  | _, _, _, _, .letE hs hu htv hd hb =>
+    Infer.letE_soundG (fun hg => infer_sound m hin (hs hg)) (fun hg => red_sound m hin (hu hg))
+      (fun hg => infer_sound m hin (htv hg)) (fun hg => defeq_sound m hin (hd hg))
+      (infer_sound m hin hb)
   | _, _, _, _, .app htf hw hta hd =>
     Infer.app_soundG (infer_sound m hin htf) (red_sound m hin hw) (fun _ => hw)
       (fun hg => infer_sound m hin (hta hg)) (fun hg => defeq_sound m hin (hd hg))
@@ -194,7 +206,7 @@ theorem infer_sound (m : EnvModel V env) (hin : RulesInputs m φ) :
 /-- **Proof irrelevance at the io grade**: a type whose io-inferred sort reduces to a sort
 evaluating to zero holds only the point in its io claim — by recursion over the type's own io
 inference, whose ∀ case recurses into the ∀'s body (`propPt_forallE`). -/
-theorem prop_pt_io (m : EnvModel V env) (hin : RulesInputs m φ)
+theorem prop_pt_io {φ : Name → Nat} (m : EnvModel V env) (hin : RulesInputs m φ)
     {g : Grade} {d : Nat} {T tt : Expr} : Infer env g d T tt → g = .io →
       InferSem m.M φ g d T tt →
       ∀ {w : Level}, Red env d tt (.sort w) → RedSem m.M φ d tt (.sort w) →
@@ -214,14 +226,15 @@ theorem prop_pt_io (m : EnvModel V env) (hin : RulesInputs m φ)
   | .app .. => pointOfNonPi (fun _ _ h => nomatch h)
   | .proj .. => pointOfNonPi (fun _ _ h => nomatch h)
 
-theorem formerSort_sound (m : EnvModel V env) (hin : RulesInputs m φ) :
+theorem formerSort_sound {φ : Name → Nat} (m : EnvModel V env) (hin : RulesInputs m φ) :
     ∀ {d n : Nat} {e : Expr} {s : Level}, FormerSort env d n e s → FormerSortSem m.M φ d n e s
   | _, _, _, _, .sort hr => FormerSort.sort_sound (red_sound m hin hr)
   | _, _, _, _, .pi hr hrest =>
     FormerSort.pi_sound (red_sound m hin hr) (formerSort_sound m hin hrest)
 
 /-- The ι case split at the constructor's stored family name `T`. -/
-theorem iotaCase_sound (m : EnvModel V env) (hin : RulesInputs m φ) {cvj : ConstantVal}
+theorem iotaCase_sound {φ : Name → Nat} (m : EnvModel V env) (hin : RulesInputs m φ)
+    {cvj : ConstantVal}
     {T : Name} {us₀ : List Level} (hh : cvj.type.piResult.getAppFn = .const T us₀) :
     ∀ {isK : Bool} {us : List Level} {c3 : Bool},
       IotaCase env isK T us c3 → IotaCaseSem env m.M φ isK cvj us c3
@@ -233,14 +246,15 @@ theorem iotaCase_sound (m : EnvModel V env) (hin : RulesInputs m φ) {cvj : Cons
     IotaCase.walk_sound m (by rw [ctorTypeFamilyS_eq hh]; exact hfam) hlen hnone
       (formerSort_sound m hin hs) hnv
 
-theorem iotaCaseS_sound (m : EnvModel V env) (hin : RulesInputs m φ) {cvj : ConstantVal}
+theorem iotaCaseS_sound {φ : Name → Nat} (m : EnvModel V env) (hin : RulesInputs m φ)
+    {cvj : ConstantVal}
     {T : Name} {us₀ : List Level} (hh : cvj.type.piResult.getAppFn = .const T us₀) :
     ∀ {isK : Bool} {us : List Level} {c3 : Bool},
       IotaCaseS env isK T us c3 → IotaCaseSem env m.M φ isK cvj us c3
   | _, _, _, .stored hn => iotaNoCert_sem m hh hn
   | _, _, _, .use h => iotaCase_sound m hin hh h
 
-theorem projGuard_sound (m : EnvModel V env) (hin : RulesInputs m φ) :
+theorem projGuard_sound {φ : Name → Nat} (m : EnvModel V env) (hin : RulesInputs m φ) :
     ∀ {entry : ProjEntry} {us : List Level}, ProjGuard env entry us →
       ProjGuardSem env m.M φ entry us
   | _, _, .notProp hT hs hz => fun _ _ _ _ _ _ _ => .inl ⟨_, _, _, hT, hs, hz⟩
@@ -255,7 +269,7 @@ theorem projGuard_sound (m : EnvModel V env) (hin : RulesInputs m φ) :
         .inr (by rw [hz]; exact rowsAt_of_rows m hfC hus hr (guardRows_sound m hin hg) hz)
       else .inl hz⟩)
 
-theorem guardRows_sound (m : EnvModel V env) (hin : RulesInputs m φ) :
+theorem guardRows_sound {φ : Name → Nat} (m : EnvModel V env) (hin : RulesInputs m φ) :
     ∀ {guardSort : Level} {rows : List (Nat × Expr)}, GuardRows env guardSort rows →
       GuardRowsSem (env := env) m.M φ guardSort rows
   | _, _, .nil => GuardRows.nil_sound
@@ -263,13 +277,13 @@ theorem guardRows_sound (m : EnvModel V env) (hin : RulesInputs m φ) :
     GuardRows.row_sound (infer_sound m hin hi) (red_sound m hin hr) hr hz
       (guardRows_sound m hin hrest)
 
-theorem certsF_sound (m : EnvModel V env) (hin : RulesInputs m φ) :
+theorem certsF_sound {φ : Name → Nat} (m : EnvModel V env) (hin : RulesInputs m φ) :
     ∀ {d : Nat} {ty : Expr} {args : List Expr}, CertsF env d ty args → CertsFSem m.M φ d ty args
   | _, _, _, .nil => CertsF.nil_sound
   | _, _, _, .cert hta hd hrest =>
     CertsF.cert_sound (infer_sound m hin hta) (defeq_sound m hin hd) (certsF_sound m hin hrest)
 
-theorem defEqList_sound (m : EnvModel V env) (hin : RulesInputs m φ) :
+theorem defEqList_sound {φ : Name → Nat} (m : EnvModel V env) (hin : RulesInputs m φ) :
     ∀ {d : Nat} {as bs : List Expr}, DefEqList env d as bs → DefEqListSem m.M φ d as bs
   | _, _, _, .nil => DefEqList.nil_sound
   | _, _, _, .cons h hs => DefEqList.cons_sound (defeq_sound m hin h) (defEqList_sound m hin hs)
@@ -279,7 +293,8 @@ end
 /-- **A reduction of a type**: a subject that is a graded type at a valuation reduces to a
 graded type with the same value (a type is never the point).  The positivity readers walk
 types and read their whnf steps through it. -/
-theorem red_sound_ty (m : EnvModel V env) (hin : RulesInputs m φ) {d : Nat} {e e' : Expr}
+theorem red_sound_ty {φ : Name → Nat} (m : EnvModel V env) (hin : RulesInputs m φ) {d : Nat}
+    {e e' : Expr}
     (h : Red env d e e') (hf : Frame d e) :
     Frame d e' ∧ LeavesSub e' e ∧
       ∀ σ : Nat → V, FvarsOk m.M φ σ e → WellDenotedTy m.M φ σ ρ₀ e →

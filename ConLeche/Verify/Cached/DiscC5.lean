@@ -967,7 +967,7 @@ theorem bodyPIC_spec (ih : SSimC Tot (.verified lim) eager env G r₀) (henv : E
     ⦃fun v s' => CSOK (.verified lim) eager env s' ∧
       bodyPIP G env d (.verified lim) eager a b = .ok v; FailsOnly Tot⦄ := by
   sym only [conleche_grind, bodyPIP] =>
-    vcgen [bodyPII, propIrrelC_spec ih, ih.whnfCoreFull, ih.whnfCoreCheap, quickDefEqC_spec ih,
+    vcgen [bodyPII, propIrrelC_spec ih henv, ih.whnfCoreFull, ih.whnfCoreCheap, quickDefEqC_spec ih,
       bodyQ2C_spec ih henv hl] <;> finish
 
 theorem bodyQ1C_spec (ih : SSimC Tot (.verified lim) eager env G r₀) (henv : EnvWF env)

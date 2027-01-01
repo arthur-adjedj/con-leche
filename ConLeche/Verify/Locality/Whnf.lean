@@ -211,7 +211,7 @@ theorem majorToCtor_rel (cfg : CoreConfig) (name : Name) (isK : Bool) {rules : L
                   refine Rel.bind (K.inferIO d hfab) fun tf htf =>
                     Rel.bind (K.defeq d htm htf) fun v _ => ?_
                   refine Rel.iteB v (fun _ => ?_) fun _ => Rel.ok hm
-                  refine Rel.bind (Q := TT) (Rel.ite (fun _ => proofIrrel_rel K d hm)
+                  refine Rel.bind (Q := TT) (Rel.ite (fun _ => proofIrrel_rel K d hx hm)
                     fun _ => Rel.ok trivial) fun v' _ => ?_
                   exact Rel.iteB v' (fun _ => Rel.ok hfab) fun _ => Rel.ok hm
                 | _ => exact Rel.ok hm
@@ -481,7 +481,7 @@ theorem stuckIrrel_rel (cfg : CoreConfig) {a b : Expr} (ha : Sc N a) (hb : Sc N 
   refine Rel.bind (structEtaCert_rel K d hx hb ha) fun v' _ => ?_
   refine Rel.iteB v' (fun _ => Rel.ok trivial) fun _ => ?_
   refine Rel.bind (structUnitCert_rel K d hx ha hb) fun v'' _ => ?_
-  exact Rel.iteB v'' (fun _ => Rel.ok trivial) fun _ => proofIrrel_rel K d ha
+  exact Rel.iteB v'' (fun _ => Rel.ok trivial) fun _ => proofIrrel_rel K d hx ha
 
 omit K in
 /-- The projection rule reads the extension as the base, at a resolved scrutinee of a stored

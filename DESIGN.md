@@ -132439,3 +132439,89 @@ an arbitrary `b` would be unsound.
 **`DefEq.forallE_inv`** survives: it needs that the side the rule names is not a `∀`.
 
 **Fixtures.**  `irrel_onesided` (0), `irrel_onesided_bad` (1).
+
+## Head-symbol readers under binders and projections (2027-01-01, fast-is-proof, base one-sided-proof-irrel 3a67c2604)
+
+**Why.**  Lean's kernel got readers of this kind: `quick_proof_level` and `quick_type_level`, which
+return a universe level that is zero where the term is a proof or the type a proposition, and
+`const_proof_level`, one such level per constant.  Most of it was here (task #168); this lane
+ports the rest, and is meant as evidence about the C++ code.
+
+**A datum for a level.**  `PropWhen` is what the official code reads off its level: `zeronessOf`
+commutes with instantiation (`zeronessOf_subst`), and `isAlwaysZero`, the test of the datum, is
+official's `normalizes_to_zero`.  Official returns a level that is never zero without instantiating
+it, so over another constant's parameters; `isNeverZero_subst` (`Verify/PropWhen.lean`) is why no
+test sees the difference, now or after a further instantiation.  The readers have the same
+shortcut in `projPW`.
+
+**What the readers answer** (`Kernel/PropRead.lean`).  They walk with the list of the
+enclosing binders' types (`BinderTy`), so they answer at a bound variable's head (`fun h => h`,
+`let h := p; h`), at a type that is a β-redex or a `let`, and at a type `s.1 a b` headed by a
+projection.  A projection is read off its field's stored type, whose binders are the subject
+and the former's parameters (`fieldBinders`), at the levels of the subject's structure
+(`structLevels`): those of the declared type of the subject's own head.  A literal or an unapplied λ
+in the place of a type has no answer, as official's.  `isPropType` asks the type reader first.
+
+**What one inference adds** (`headIsProof`, asked by `headQuery`).  A constant whose stored type
+gives no answer has that type's sort inferred, at the constant's own level parameters and depth 0,
+and the sort's datum instantiated at the use: official's fallback in `const_proof_level`.  A
+projection whose subject does not show its structure has the subject's type inferred and
+head-normalised, and its field's datum read at the levels there: official's
+`instantiate_proj_level`.  The head is the term's through its λs, `let`s and applications.  So
+`proofIrrel` is official's `is_proof`, in its order: reader, head, type.  `majorIsProof` is
+`rulesNeverZero` and then `proofIrrel`.
+
+**The projection's "yes"** (task #342 L18's restriction).  It was a limit of the invariant, not
+of the kernel's reading: `WellDenoted (.proj S i e)` says that `e`'s value is a chain of pairs
+(`FieldOk`), not that it is in `S`, and a chain of pairs outside `S` has any component.  Nothing
+in `WellDenoted`'s arguments could say more: a family's parameter and level counts are the
+environment's, and a family's value at too few parameters is a set of pairs as well.  So a "yes"
+here needs `InStruct`, from a declared type the reader sees or from the inferred one.
+`proj_eq_pt`, and `proj_mem_univZero` for a type, are the facts the official reader rests on, for
+a subject in the structure by whatever route.  Official answers without looking at the subject
+where the field is a proof at all levels; it has typed the subject before, which is not recorded
+here.
+
+**The invariant changed: `WellDenoted (.letE A v b)`** now asks that `A` be a graded type
+holding `v`'s value.  A `let`-bound variable is then in its declared type like any other, which is
+what the reader takes it to be.  The full-grade `let` rule had the premises and dropped them
+(`Infer.letE_sound`); the io grade has the subject graded already.
+
+**The rules.**  `PropTy` and `ProofTm` are the judgments of `isPropType` and `proofIrrel`.
+`DefEq.proofIrrel` and `Red.rescueK` take a `ProofTm`, `UnitFields.prop` a `PropTy`, in place of
+the sort premises.  Their claims are `PropPt` and `ProofPt`.
+
+**A derivation read at two valuations.**  `ProofTm.const` infers a stored type at the constant's own
+level parameters for a use at other levels, so its premises are sound at the valuation of the use's
+levels and its conclusion at the caller's.  The mutual soundness theorems (`Model/Rules/Sound.lean`)
+therefore bind the valuation `φ` themselves, and `RulesInputs.at` moves their inputs: what they
+say is about constants without levels.
+
+**The proof** (`Model/Rules/ProofFastSound.lean`) instantiates nothing either: a term is read at
+the values of its binders (`BindersOk`).  The lemmas about the readers under instantiation went
+with `Verify/PropReadInst.lean`.
+
+**Not ported.**
+* The table of levels by constant name.  Reading a constant's type is a walk down its telescope
+  with no allocation; all readers together are under 0.6 % of the instructions of `Init`.  (Storing
+  the datum per constant was not granted at task #168 either.)  What is dear, the fallback's
+  inference, is in the memos already.
+* The inference of a subject's type for a *type* headed by a projection, at 12 of 3.9 M types:
+  `isPropType` infers the type's sort instead.
+
+**Compiled form.**  `typeSortPWGo`, `proofPWGo` and `fieldSortPW` are replaced (`@[csimp]`) by
+walks that build no binder list unless a variable or a projection is at the head.
+
+**Census** (a temporary `implemented_by` twin of `propIrrelI`, never committed; `Init` of
+v4.37.0, `--jobs=1`): both sides of 1.94 M calls, each answer against the sort inferred for the
+side's type: 0 disagreements.  Of 3,887,754 sides, 3,849,922 are "not" and 21,683 "a proof" by the
+reader, 16,085 are decided by `headIsProof` (15 of them at a constant), and 64 have no answer, all
+projections of a bound variable, where official has none either.  The types of the same sides: 418
+of 3.9 M without an answer of the type reader, 0 disagreements.
+
+**Fixtures.**  `fast_proof` (0); `fast_proof_bad_{proj,bound,let,unit}` (1), each data one
+misreading away from a proof: a reader with that misreading accepts it (levels of the structure
+ignored; a bound variable one binder off; a `let`'s value read; every residual sort taken for
+`Prop`).  `head_infer` (0) and `head_infer_bad_{const,proj}` (1): the two inferences, at level 0
+and at level 1, where ignoring the levels accepts.  `tests/ConLecheTests/PropReadTests.lean` has the
+readers' answers on the cases of Lean's `tests/elab/kernelIsProof.lean`.

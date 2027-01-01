@@ -63,7 +63,7 @@ the first already. A proposition denotes a
 #src("whitepaper/Fragment/Lib.lean", 141, 147)[truth value], a subset of
 ${pt}$, so any two proofs of any two propositions denote the same
 set, the point. That is the proof-irrel case of @thm:sound, which
-#src("ConLeche/Model/Rules/DefEqSound.lean", 247, 248)[never compared the two propositions]. And two
+#src("ConLeche/Model/Rules/DefEqSound.lean", 253, 254)[never compared the two propositions]. And two
 propositions that imply each other have
 #src("whitepaper/Fragment/Lib.lean", 172, 173)[the same truth value], by extensionality of sets. This is Lean's
 axiom `propext`, which therefore
@@ -151,15 +151,15 @@ not a rule of its relations.
 
 #real[
   The checker has the rule as Lean has it,
-  #src("ConLeche/Rules/Rel.lean", 449, 460)[the constructor's fields compared with the projections of the other side],
+  #src("ConLeche/Rules/Rel.lean", 445, 456)[the constructor's fields compared with the projections of the other side],
   with
-  #src("ConLeche/Model/Rules/DefEqSound.lean", 415, 417)[its soundness case].
+  #src("ConLeche/Model/Rules/DefEqSound.lean", 418, 420)[its soundness case].
   It uses the same law when it prepares the major premise of a
   recursor on a structure that is never a proposition at the instance.
   The major is taken as found, before any head normalisation, and the
   constructor is applied to its projections, with no further check
-  (#src("ConLeche/Rules/Rel.lean", 298, 307)[the rule],
-  #src("ConLeche/Model/Rules/IotaSound.lean", 305, 306)[its soundness case]).
+  (#src("ConLeche/Rules/Rel.lean", 299, 308)[the rule],
+  #src("ConLeche/Model/Rules/IotaSound.lean", 304, 305)[its soundness case]).
   Only if that does not give a constructor application is the major
   head-normalised, and the same expansion is tried once more on the
   result. Whether a type has the rule at all is decided once, when it
@@ -203,7 +203,7 @@ type-valued, and a truth value when it is proposition-valued.
 
 #real[
   The checker has the rule for
-  #src("ConLeche/Rules/Rel.lean", 482, 489)[any unit-like type] (Lean's:
+  #src("ConLeche/Rules/Rel.lean", 478, 485)[any unit-like type] (Lean's:
   a Π-type whose codomain is unit-like, or a structure whose fields are
   propositions or unit-like), with
   #src("ConLeche/Model/Rules/UnitSound.lean", 401, 401)[its soundness case].

@@ -337,11 +337,17 @@ theorem iotaIndexOkI_keeps (d mI rP cnP ty margs idx) :
 theorem defeqSpineI_keeps (d a b) : Keeps S (defeqSpineI r d a b) := by
   vcgen [defeqSpineI, isEquivListLM_keeps S, defEqListI_keeps h]
 
-theorem proofIrrelI_keeps (d a) : Keeps S (proofIrrelI r d a) := by
-  vcgen [proofIrrelI, h.infer, h.whnf, isEquivLM_keeps S]
+theorem isPropTypeI_keeps (d T) : Keeps S (isPropTypeI fe r d T) := by
+  vcgen [isPropTypeI, h.infer, h.whnf, isEquivLM_keeps S]
+
+theorem headIsProofI_keeps (d a) : Keeps S (headIsProofI fe r d a) := by
+  vcgen [headIsProofI, h.infer, h.whnf]
+
+theorem proofIrrelI_keeps (d a) : Keeps S (proofIrrelI fe r d a) := by
+  vcgen [proofIrrelI, h.infer, headIsProofI_keeps h, isPropTypeI_keeps h]
 
 theorem propIrrelI_keeps (d a b) : Keeps S (propIrrelI fe r d a b) := by
-  vcgen [propIrrelI, h.infer, h.whnf, isEquivLM_keeps S]
+  vcgen [propIrrelI, proofIrrelI_keeps h]
 
 omit h in
 theorem projNodesI_keeps (S T b l) : Keeps S (projNodesI T b l) := by
@@ -360,14 +366,11 @@ theorem structEtaExpandI_keeps (k d a b ta) : Keeps S (structEtaExpandI fe r k d
 theorem structEtaCertI_keeps (d a b) : Keeps S (structEtaCertI fe r d a b) := by
   vcgen [structEtaCertI, h.infer, h.defeq, structEtaFullI_keeps h, structEtaExpandI_keeps h]
 
-theorem isPropTypeI_keeps (d T) : Keeps S (isPropTypeI r d T) := by
-  vcgen [isPropTypeI, h.infer, h.whnf, isEquivLM_keeps S]
-
 theorem majorIsProofI_keeps (d rules m) : Keeps S (majorIsProofI fe r d rules m) := by
-  vcgen [majorIsProofI, h.infer, isPropTypeI_keeps h]
+  vcgen [majorIsProofI, proofIrrelI_keeps h]
 
 theorem unitLikeFieldsI_keeps {ul} (hul : ∀ d e, Keeps S (ul d e)) (n d t) :
-    Keeps S (unitLikeFieldsI r ul n d t) := by
+    Keeps S (unitLikeFieldsI fe r ul n d t) := by
   induction n generalizing d t <;> cases t <;>
     vcgen [unitLikeFieldsI.eq_def, isPropTypeI_keeps h, inst1M, *]
 

@@ -8,8 +8,10 @@ public section
 # The `let` clause of `eval` (task #342, L-let; on `Expr.eval` since NOTERM)
 
 A `let` evaluates to its body at its value; its type is not read, so a `let` whose type is
-junk (here a free variable) still evaluates to its body and is still well denoted.  And ζ: a
-`let` evaluates as its reduct, at every valuation.
+junk (here a free variable) still evaluates to its body.  The invariant does read it: a `let` is
+well denoted only where its type is a type holding its value, which is what the head-symbol
+readers take a `let`-bound variable to be (`BindersOk`).  And ζ: a `let` evaluates as its
+reduct, at every valuation.
 -/
 
 namespace ConLeche.LetEvalTest
@@ -29,9 +31,11 @@ example : eval M φ σ ρ (.letE (.sort (.succ .zero)) (.sort .zero) (.bvar 0)) 
 example : eval M φ σ ρ (.letE (.fvar 0 (.sort .zero)) (.sort .zero) (.bvar 0)) =
     SetTheory.univ (Level.eval φ .zero) := rfl
 
-/-- …and does not block the invariant. -/
-example : WellDenoted M φ σ ρ (.letE (.fvar 0 (.sort .zero)) (.sort .zero) (.bvar 0)) := by
-  simp [WD_letE]
+/-- …but the invariant asks that it be a type holding the value. -/
+example (h : WellDenoted M φ σ ρ (.letE (.fvar 0 (.sort .zero)) (.sort .zero) (.bvar 0))) :
+    SetTheory.Mem (SetTheory.univ (Level.eval φ .zero)) (σ 0) := by
+  simp only [WD_letE, eval_sort, eval_fvar] at h
+  exact h.1.2.2
 
 /-- ζ, at every valuation (the value closed, as every `let` value the checker substitutes). -/
 example (ty v b : Expr) (hv : v.looseBVarsBounded 0 = true) :

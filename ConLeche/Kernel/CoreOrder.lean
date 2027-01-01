@@ -95,8 +95,8 @@ end
 /-! ## The bodies -/
 
 attribute [record_monotone]
-  reduceNat iotaCertsFull defEqList iotaIndexOk proofIrrel propIrrel
-  structEtaCertWith structEtaFull structEtaExpand structEtaCert isPropType majorIsProof unitLikeFields
+  reduceNat iotaCertsFull defEqList iotaIndexOk isPropType headIsProof proofIrrel propIrrel
+  structEtaCertWith structEtaFull structEtaExpand structEtaCert majorIsProof unitLikeFields
   unitLikeStruct unitLikeLoop structUnitCert etaCert formerSortLoop
   formerNeverZeroAt iotaCase3At iotaCaseAt majorToCtor
   prepareMajor iotaRec recEtaTele recEtaCert stuckIrrel whnfCoreBody whnfStep

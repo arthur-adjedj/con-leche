@@ -207,16 +207,26 @@ theorem Infer.app_sound {d : Nat} {f a tf ty body ta : Expr}
   · rw [eval_app, eval_inst0 hfa.2.1]; exact app_mem_piV hmf hma
 
 /-- **`let`, by substitution**: the body's claim at its value is the `let`'s (`eval_zeta`,
-`WD_zeta`); the value's grading is its own inference's. -/
-theorem Infer.letE_sound {d : Nat} {ty v body tv t : Expr}
-    (htv : InferSemFull M φ d v tv) (hb : InferSemFull M φ d (body.instantiate1 v) t) :
+`WD_zeta`); the value's grading is its own inference's, and its type is a type (`s`, `u`)
+holding it, as the value's own type equals it. -/
+theorem Infer.letE_sound {d : Nat} {ty v body s tv t : Expr} {u : Level}
+    (hs : InferSemFull M φ d ty s) (hu : RedSem M φ d s (.sort u))
+    (htv : InferSemFull M φ d v tv) (hd : DefEqSem M φ d tv ty)
+    (hb : InferSemFull M φ d (body.instantiate1 v) t) :
     InferSemFull M φ d (.letE ty v body) t := by
   intro hfr
   obtain ⟨hfv, hsv, hfr', hsub⟩ := Frame.zeta hfr
   obtain ⟨hft, htsub, hrow⟩ := hb hfr'
   refine ⟨hft, LeavesSub.trans htsub hsub, fun σ hσ => ?_⟩
-  obtain ⟨hgv, -, -⟩ := (htv hfv).2.2 σ (hσ.of_subset hsv)
+  obtain ⟨hfty, hsty⟩ := Frame.letTy hfr
+  obtain ⟨hftv, htvsub, hrowV⟩ := htv hfv
+  obtain ⟨hgv, hgtv, hmv⟩ := hrowV σ (hσ.of_subset hsv)
+  obtain ⟨hgty, hmty⟩ := sortSem_of hs hu hfty σ (hσ.of_subset hsty)
+  have hTty := IsTy_of_mem_univ hmty
+  rw [hd.types hftv hfty (hσ.of_subset (LeavesSub.trans htvsub hsv)) (hσ.of_subset hsty)
+    hgtv ⟨hgty, hTty⟩] at hmv
   obtain ⟨hge, hgt, hmem⟩ := hrow σ (hσ.of_subset hsub)
-  exact ⟨(WD_zeta hfv.2.1).mpr ⟨hgv, hge⟩, hgt, by rw [eval_zeta hfv.2.1]; exact hmem⟩
+  exact ⟨(WD_zeta hfv.2.1).mpr ⟨⟨hgty, hTty, hmv⟩, hgv, hge⟩, hgt,
+    by rw [eval_zeta hfv.2.1]; exact hmem⟩
 
 end ConLeche.Model.Rules

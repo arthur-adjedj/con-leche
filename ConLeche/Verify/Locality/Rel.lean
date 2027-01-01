@@ -162,21 +162,51 @@ theorem iotaIndexOk_rel (mI rP cnP : Nat) {tyCtor : Expr} {margs idx : List Expr
     exact defEqList_rel K d _ _
       (res_drop (res_getAppArgs (res_piResidual ht hm hp)) cnP) hi
 
-theorem proofIrrel_rel {a : Expr} (ha : Sc N a) :
-    Rel TT (proofIrrel r₂ d a) (proofIrrel r₁ d a) := by
+theorem isPropType_rel (hx : Agree N env₁ env₂) {T : Expr} (hT : Sc N T) :
+    Rel TT (isPropType r₂ env₂ d T) (isPropType r₁ env₁ d T) := by
+  unfold isPropType
+  rw [typeSortPW_ext hx hT]
+  cases typeSortPW env₁.find? env₁.findTable? T with
+  | some pw => exact Rel.ok trivial
+  | none =>
+    refine Rel.bind (K.inferIO d hT) fun tt htt => Rel.bind (K.whnf d htt) fun w _ => ?_
+    cases w with
+    | sort u => exact Rel.triv
+    | _ => exact Rel.ok trivial
+
+theorem headIsProof_rel (hx : Agree N env₁ env₂) {a : Expr} (ha : Sc N a) :
+    Rel TT (headIsProof r₂ env₂ d a) (headIsProof r₁ env₁ d a) := by
+  obtain ⟨h₁, h₂, h₃⟩ := headQuery_ext hx (res_proofHead ha)
+  unfold headIsProof
+  rw [h₁]
+  cases hq : headQuery env₁.find? env₁.findTable? (proofHead a) with
+  | none => exact Rel.ok trivial
+  | some q =>
+    cases q with
+    | sortOf cv us =>
+      refine Rel.bind (K.inferIO 0 (h₂ cv us hq)) fun t ht => Rel.bind (K.whnf 0 ht) fun w _ => ?_
+      cases w <;> exact Rel.ok trivial
+    | levelsOf e S tbl pw =>
+      exact Rel.bind (K.inferIO d (h₃ e S tbl pw hq)) fun te hte =>
+        Rel.bind (K.whnf d hte) fun w _ => Rel.ok trivial
+
+theorem proofIrrel_rel (hx : Agree N env₁ env₂) {a : Expr} (ha : Sc N a) :
+    Rel TT (proofIrrel r₂ env₂ d a) (proofIrrel r₁ env₁ d a) := by
   unfold proofIrrel
-  refine Rel.bind (K.inferIO d ha) fun ta hta => Rel.bind (K.inferIO d hta) fun tt htt =>
-    Rel.bind (K.whnf d htt) fun w _ => ?_
-  cases w <;> exact Rel.ok trivial
+  rw [proofPW_ext hx ha]
+  split
+  · exact Rel.ok trivial
+  refine Rel.bind (headIsProof_rel K d hx ha) fun o _ => ?_
+  cases o with
+  | some v => exact Rel.ok trivial
+  | none => exact Rel.bind (K.inferIO d ha) fun _ hta => isPropType_rel K d hx hta
 
 theorem propIrrel_rel (hx : Agree N env₁ env₂) {a b : Expr} (ha : Sc N a) (hb : Sc N b) :
     Rel TT (propIrrel r₂ env₂ d a b) (propIrrel r₁ env₁ d a b) := by
   unfold propIrrel
   rw [notProofFast_ext hx ha, notProofFast_ext hx hb, isProofFast_ext hx ha, isProofFast_ext hx hb]
-  refine Rel.ite (fun _ => Rel.ok trivial) fun _ => Rel.ite (fun _ => Rel.ok trivial) fun _ => ?_
-  refine Rel.bind (K.inferIO d ha) fun ta hta => Rel.bind (K.inferIO d hta) fun tt htt =>
-    Rel.bind (K.whnf d htt) fun w _ => ?_
-  cases w <;> exact Rel.ok trivial
+  exact Rel.ite (fun _ => Rel.ok trivial) fun _ => Rel.ite (fun _ => Rel.ok trivial) fun _ =>
+    proofIrrel_rel K d hx ha
 
 theorem structEtaCertWith_rel (hx : Agree N env₁ env₂) {a b wtb : Expr} (ha : Sc N a)
     (hb : Sc N b) (hw : Sc N wtb) :
@@ -259,14 +289,6 @@ theorem structEtaCert_rel (hx : Agree N env₁ env₂) {a b : Expr} (ha : Sc N a
     refine Rel.bind (K.defeq d htb hta) fun v _ => ?_
     exact Rel.iteB v (fun _ => structEtaExpand_rel K hx k d ha hb hta) fun _ => Rel.ok trivial
 
-theorem isPropType_rel {T : Expr} (hT : Sc N T) :
-    Rel TT (isPropType r₂ d T) (isPropType r₁ d T) := by
-  unfold isPropType
-  refine Rel.bind (K.inferIO d hT) fun tt htt => Rel.bind (K.whnf d htt) fun w _ => ?_
-  cases w with
-  | sort u => exact Rel.triv
-  | _ => exact Rel.ok trivial
-
 omit K d in
 /-- The rules' family is read at the extension as below it: a stored rule's
 constructor and its family are stored (`EnvWF`'s constructor heads). -/
@@ -294,24 +316,23 @@ theorem majorIsProof_rel (hx : Agree N env₁ env₂) {rules : List RecRule}
     (hrc : ∀ rl ∈ rules, N rl.ctor) {m : Expr} (hm : Sc N m) :
     Rel TT (majorIsProof r₂ env₂ d rules m) (majorIsProof r₁ env₁ d rules m) := by
   unfold majorIsProof
-  rw [rulesNeverZero_ext hx hrc, notProofFast_ext hx hm, isProofFast_ext hx hm]
+  rw [rulesNeverZero_ext hx hrc]
   refine Rel.ite (fun _ => Rel.ok trivial) fun _ => ?_
-  refine Rel.ite (fun _ => Rel.ok trivial) fun _ => Rel.ite (fun _ => Rel.ok trivial) fun _ => ?_
-  exact Rel.bind (K.inferIO d hm) fun t ht => isPropType_rel K d ht
+  exact proofIrrel_rel K d hx hm
 
 omit d in
-theorem unitLikeFields_rel {ul₂ ul₁ : Nat → Expr → CheckM Bool}
+theorem unitLikeFields_rel (hx : Agree N env₁ env₂) {ul₂ ul₁ : Nat → Expr → CheckM Bool}
     (hul : ∀ d {e}, Sc N e → Rel TT (ul₂ d e) (ul₁ d e)) :
     ∀ (n d : Nat) {t : Expr}, Sc N t →
-      Rel TT (unitLikeFields r₂ ul₂ n d t) (unitLikeFields r₁ ul₁ n d t)
+      Rel TT (unitLikeFields r₂ env₂ ul₂ n d t) (unitLikeFields r₁ env₁ ul₁ n d t)
   | 0, d, _, _ => Rel.ok trivial
   | n + 1, d, t, ht => by
     cases t with
     | forallE dom body =>
       obtain ⟨hd, hbd⟩ := res_forall.mp ht
       unfold unitLikeFields
-      have hrest := unitLikeFields_rel hul n (d + 1) (res_open (d := d) hd hbd)
-      refine Rel.bind (isPropType_rel K d hd) fun p _ => Rel.iteB p (fun _ => hrest) fun _ => ?_
+      have hrest := unitLikeFields_rel hx hul n (d + 1) (res_open (d := d) hd hbd)
+      refine Rel.bind (isPropType_rel K d hx hd) fun p _ => Rel.iteB p (fun _ => hrest) fun _ => ?_
       exact Rel.bind (hul d hd) fun u _ => Rel.iteB u (fun _ => hrest) fun _ => Rel.ok trivial
     | _ => exact Rel.ok trivial
 
@@ -324,7 +345,7 @@ theorem unitLikeStruct_rel (hx : Agree N env₁ env₂) {ul₂ ul₁ : Nat → E
   | none => exact Rel.ok trivial
   | some x =>
     obtain ⟨tele, n⟩ := x
-    exact unitLikeFields_rel K hul n d (res_unitLikeShape hx hw hsh)
+    exact unitLikeFields_rel K hx hul n d (res_unitLikeShape hx hw hsh)
 
 omit d in
 theorem unitLikeLoop_rel (hx : Agree N env₁ env₂) :

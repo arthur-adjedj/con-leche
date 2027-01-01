@@ -6,7 +6,6 @@ import ConLeche.Semantics.EvalGen
 import ConLeche.Semantics.EvalTele
 import ConLeche.Semantics.BasisTypesEq
 import ConLeche.Semantics.EvalLift
-import ConLeche.Verify.PropReadInst
 import ConLeche.Model.Env.CanonCrest
 import ConLeche.Verify.InferLemmas
 

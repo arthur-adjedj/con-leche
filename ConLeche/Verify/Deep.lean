@@ -673,21 +673,58 @@ private theorem defeqSpine_shift (_henv : EnvWF env)
         (fun x hx => hwb.getAppArgs x (List.mem_reverse.mp hx))
     | false => rfl
 
-private theorem proofIrrel_shift (_henv : EnvWF env)
-    (ih : ShiftClaims r) {p d : Nat} (hpd : p ≤ d) {a : Expr}
-    (hwa : WScoped d a) :
-    proofIrrel r (d + 1) (shiftFrom p a) = proofIrrel r d a := by
-  simp only [proofIrrel]
-  refine bind_congr _ (ih.inferIO hpd hwa) ?_
-  intro ta hta
-  have hwta : WScoped d ta := ih.wsIO hta hwa
-  refine bind_congr _ (ih.inferIO hpd hwta) ?_
-  intro tta htta
-  have hwtta : WScoped d tta := ih.wsIO htta hwta
-  refine bind_congr _ (ih.whnf hpd hwtta) ?_
+private theorem isPropType_shift (_henv : EnvWF env)
+    (ih : ShiftClaims r) {p d : Nat} (hpd : p ≤ d) {T : Expr}
+    (hwT : WScoped d T) :
+    isPropType r env (d + 1) (shiftFrom p T) =
+      isPropType r env d T := by
+  simp only [isPropType, typeSortPW_shiftFrom]
+  split
+  · rfl
+  refine bind_congr _ (ih.inferIO hpd hwT) ?_
+  intro tt htt
+  have hwtt : WScoped d tt := ih.wsIO htt hwT
+  refine bind_congr _ (ih.whnf hpd hwtt) ?_
   intro w _
   cases w <;> try rfl
   case fvar => rw [shiftFrom_fvar]
+
+private theorem headIsProof_shift (_henv : EnvWF env)
+    (ih : ShiftClaims r) {p d : Nat} (hpd : p ≤ d) {a : Expr}
+    (hwa : WScoped d a) :
+    headIsProof r env (d + 1) (shiftFrom p a) = headIsProof r env d a := by
+  simp only [headIsProof, proofHead_shiftFrom, headQuery_shiftFrom]
+  cases hq : headQuery env.find? env.findTable? (proofHead a) with
+  | none => rfl
+  | some q =>
+    cases q with
+    | sortOf cv us => rfl
+    | levelsOf e S tbl pw =>
+      have hwe : WScoped d e := headQuery_WScoped hq hwa
+      simp only [Option.map_some, HeadQuery.shiftFrom]
+      refine bind_congr _ (ih.inferIO hpd hwe) ?_
+      intro te hte
+      refine bind_congr _ (ih.whnf hpd (ih.wsIO hte hwe)) ?_
+      intro w _
+      have h := residualLevels_map_shiftFrom (p := p) S tbl (some w)
+      simp only [Option.map_some] at h
+      rw [h]
+
+private theorem proofIrrel_shift (henv : EnvWF env)
+    (ih : ShiftClaims r) {p d : Nat} (hpd : p ≤ d) {a : Expr}
+    (hwa : WScoped d a) :
+    proofIrrel r env (d + 1) (shiftFrom p a) = proofIrrel r env d a := by
+  simp only [proofIrrel, proofPW_shiftFrom]
+  split
+  · rfl
+  refine bind_congr_eq (headIsProof_shift henv ih hpd hwa) ?_
+  intro o _
+  cases o with
+  | some v => rfl
+  | none =>
+    refine bind_congr _ (ih.inferIO hpd hwa) ?_
+    intro ta hta
+    exact isPropType_shift henv ih hpd (ih.wsIO hta hwa)
 
 private theorem structEtaCertWith_shift (henv : EnvWF env)
     (ih : ShiftClaims r) {p d : Nat} (hpd : p ≤ d) {a b wtb : Expr}
@@ -838,40 +875,22 @@ private theorem structEtaCert_shift (henv : EnvWF env)
   exact ite_congr' (fun _ => structEtaExpand_shift henv ih k d hpd hwa hwb hwta)
     (fun _ => rfl)
 
-private theorem isPropType_shift (_henv : EnvWF env)
-    (ih : ShiftClaims r) {p d : Nat} (hpd : p ≤ d) {T : Expr}
-    (hwT : WScoped d T) :
-    isPropType r (d + 1) (shiftFrom p T) =
-      isPropType r d T := by
-  simp only [isPropType]
-  refine bind_congr _ (ih.inferIO hpd hwT) ?_
-  intro tt htt
-  have hwtt : WScoped d tt := ih.wsIO htt hwT
-  refine bind_congr _ (ih.whnf hpd hwtt) ?_
-  intro w _
-  cases w <;> try rfl
-  case fvar => rw [shiftFrom_fvar]
-
 private theorem majorIsProof_shift (henv : EnvWF env)
     (ih : ShiftClaims r) {p d : Nat} (hpd : p ≤ d) (rules : List RecRule) {m : Expr}
     (hwm : WScoped d m) :
     majorIsProof r env (d + 1) rules (shiftFrom p m) =
       majorIsProof r env d rules m := by
-  simp only [majorIsProof, notProofFast_shiftFrom, isProofFast_shiftFrom]
+  simp only [majorIsProof]
   refine ite_congr' (fun _ => rfl) (fun _ => ?_)
-  refine ite_congr' (fun _ => rfl) (fun _ => ?_)
-  refine ite_congr' (fun _ => rfl) (fun _ => ?_)
-  refine bind_congr _ (ih.inferIO hpd hwm) ?_
-  intro t ht
-  exact isPropType_shift henv ih hpd (ih.wsIO ht hwm)
+  exact proofIrrel_shift henv ih hpd hwm
 
 private theorem unitLikeFields_shift (henv : EnvWF env)
     (ih : ShiftClaims r) {p : Nat} {ul : Nat → Expr → CheckM Bool}
     (hul : ∀ (d : Nat) (e : Expr), p ≤ d → WScoped d e →
       ul (d + 1) (shiftFrom p e) = ul d e) :
     ∀ (n d : Nat) {t : Expr}, p ≤ d → WScoped d t →
-      unitLikeFields r ul n (d + 1) (shiftFrom p t) =
-        unitLikeFields r ul n d t
+      unitLikeFields r env ul n (d + 1) (shiftFrom p t) =
+        unitLikeFields r env ul n d t
   | 0, d, t, _, _ => by simp only [unitLikeFields]
   | n + 1, d, t, hpd, hwt => by
     cases t with
@@ -1065,8 +1084,8 @@ private theorem etaCert_shift (_henv : EnvWF env)
 
 /-- The hoisted `Prop`-branch test (task #168): the fast arm reads
 head symbols only, which the shift preserves (`notProofFast_shiftFrom`);
-the slow branch is `proofIrrel_shift`'s `Prop` branch. -/
-private theorem propIrrel_shift (_henv : EnvWF env)
+the slow branch is `proofIrrel_shift`'s. -/
+private theorem propIrrel_shift (henv : EnvWF env)
     (ih : ShiftClaims r) {p d : Nat} (hpd : p ≤ d) {a b : Expr}
     (hwa : WScoped d a) :
     propIrrel r env (d + 1) (shiftFrom p a)
@@ -1074,17 +1093,7 @@ private theorem propIrrel_shift (_henv : EnvWF env)
       propIrrel r env d a b := by
   simp only [propIrrel, notProofFast_shiftFrom, isProofFast_shiftFrom]
   refine ite_congr' (fun _ => rfl) (fun _ => ?_)
-  refine ite_congr' (fun _ => rfl) (fun _ => ?_)
-  refine bind_congr _ (ih.inferIO hpd hwa) ?_
-  intro ta hta
-  have hwta : WScoped d ta := ih.wsIO hta hwa
-  refine bind_congr _ (ih.inferIO hpd hwta) ?_
-  intro tta htta
-  have hwtta : WScoped d tta := ih.wsIO htta hwta
-  refine bind_congr _ (ih.whnf hpd hwtta) ?_
-  intro w _
-  cases w <;> try rfl
-  case fvar => rw [shiftFrom_fvar]
+  exact ite_congr' (fun _ => rfl) (fun _ => proofIrrel_shift henv ih hpd hwa)
 
 /-- The projection fire's arity check reads the spine's length only. -/
 private theorem projCertAt_shift {p : Nat} (v : Bool) (c : Name) (args : List Expr) :

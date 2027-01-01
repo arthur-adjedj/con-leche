@@ -124,6 +124,11 @@ hereditary `IORelN` at the io-inferred type (`Model/Rules/IORel.lean`). -/
   Frame d T →
   ∀ (σ : Nat → V) (v : V), FvarsOk M φ σ T → IORel M φ σ ρ₀ T v → v = pt
 
+/-- **A proof is the point** (`ProofTm`). -/
+@[expose] def ProofPt (M : Name → List Nat → V) (φ : Name → Nat) (d : Nat) (a : Expr) : Prop :=
+  Frame d a →
+  ∀ σ : Nat → V, FvarsOk M φ σ a → WellDenoted M φ σ ρ₀ a → eval M φ σ ρ₀ a = pt
+
 /-- **The guard rows' motive** (`GuardRows`). -/
 @[expose] def GuardRowsSem {env : Env} (M : Name → List Nat → V) (φ : Name → Nat)
     (guardSort : Level) (rows : List (Nat × Expr)) : Prop :=
