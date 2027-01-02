@@ -1055,7 +1055,7 @@
 # by unfolding (good); the memoised pair must not help `⟨P, h⟩ ≡ ⟨Q, k⟩` (bad).
 0 irrel_onesided.ndjson
 1 irrel_onesided_bad.ndjson
-# fast_proof (proofs and propositions read off head symbols): proofs headed by a projection, at
+# fast_proof (proofs and propositions that no head symbol shows): proofs headed by a projection, at
 # the levels of its subject's structure, by a variable of a projection's type, by a bound
 # variable, and under a `let`; field types headed by a projection, a β-redex and a `let`.  The
 # bad ones are each data one misreading away from a proof: field 0 of `Box.{1}` (proj), a bound
@@ -1066,9 +1066,9 @@
 1 fast_proof_bad_bound.ndjson
 1 fast_proof_bad_let.ndjson
 1 fast_proof_bad_unit.ndjson
-# head_infer: heads without an answer until one inference supplies it (`headIsProof`): the sort of
-# a constant's stored type at its own level parameters, the levels of a projection's structure
-# behind a definition.  The bad ones are the same at level 1, where the terms are data.
+# head_infer: heads whose stored data need unfolding, so the term's type is inferred
+# (`proofIrrel`): a constant whose type's sort is behind a definition, a projection whose
+# structure is.  The bad ones are the same at level 1, where the terms are data.
 0 head_infer.ndjson
 1 head_infer_bad_const.ndjson
 1 head_infer_bad_proj.ndjson

@@ -761,7 +761,7 @@ the recursor has indices). -/
 /-- Twin of `isPropType`. -/
 @[specialize] def isPropTypeI (fe : FEnv) (r : CoreFnsC) (depth : Nat) (T : Expr) :
     CheckCM Bool := do
-  match typeSortPW fe.find? fe.findTable? T with
+  match typeSortPW fe.find? T with
   | some pw => pure pw.isProp
   | none => do
     let tt ← r.infer true depth T
@@ -772,45 +772,14 @@ the recursor has indices). -/
       isEquivLM u z
     | _ => pure false
 
-/-- Twin of `headIsProof`. -/
-@[specialize] def headIsProofI (fe : FEnv) (r : CoreFnsC) (depth : Nat) (a : Expr) :
-    CheckCM (Option Bool) := do
-  match headQuery fe.find? fe.findTable? (proofHead a) with
-  | some (.sortOf cv us) => do
-    let tt ← r.infer true 0 cv.type
-    let w ← r.whnf 0 tt
-    match w with
-    | .sort l => pure (some (Level.substPW cv.levelParams us (Level.zeronessOf l)).isProp)
-    | _ => pure none
-  | some (.levelsOf e S tbl pw) => do
-    let te ← r.infer true depth e
-    let w ← r.whnf depth te
-    pure ((residualLevels S tbl (some w)).map fun us =>
-      (Level.substPW tbl.levelParams us pw).isProp)
-  | none => pure none
-
-/-- Twin of `proofIrrel`. -/
+/-- Twin of `proofIrrel`.  It runs in both modes, so it takes no `CheckMode`. -/
 @[specialize] def proofIrrelI (fe : FEnv) (r : CoreFnsC) (depth : Nat) (a : Expr) :
     CheckCM Bool := do
-  match proofPW fe.find? fe.findTable? a with
+  match proofPW fe.find? a with
   | some pw => pure pw.isProp
   | none => do
-    match ← headIsProofI fe r depth a with
-    | some v => pure v
-    | none => do
-      let ta ← r.infer true depth a
-      isPropTypeI fe r depth ta
-
-/-- Twin of `propIrrel` (task #168): the hoisted `Prop`-branch test
-with both head-symbol arms.  Ungated since 2026-09-06 — the readers
-run in both modes, so this body takes no `CheckMode` at all. -/
-@[specialize] def propIrrelI (fe : FEnv) (r : CoreFnsC) (depth : Nat) (a b : Expr) :
-    CheckCM Bool := do
-  if notProofFast fe.find? fe.findTable? a || notProofFast fe.find? fe.findTable? b then
-    pure false
-  else if isProofFast fe.find? fe.findTable? a || isProofFast fe.find? fe.findTable? b then
-    pure true
-  else proofIrrelI fe r depth a
+    let ta ← r.infer true depth a
+    isPropTypeI fe r depth ta
 
 /-- Twin of `structEtaCertWith`. -/
 @[specialize] def structEtaCertWithI (fe : FEnv) (r : CoreFnsC) (depth : Nat)
@@ -2475,7 +2444,7 @@ partial_fixpoint
   | some v => pure v
   | none =>
   -- task #333: proof irrelevance before any head normalization
-  if ← propIrrelI fe r depth a b then pure true else
+  if ← proofIrrelI fe r depth a then pure true else
   let a' ← r.whnfCore .cheap depth a
   let b' ← r.whnfCore .cheap depth b
   match ← quickDefEqI mode r depth a' b' with
@@ -2552,8 +2521,7 @@ theorem iotaCertsFullIAux.record_monotone {γ : Sort u} [PartialOrder γ] (r : �
   record_monotone_aux r hr depth _ ty acc args (Nat.le_refl _)
 
 attribute [record_monotone]
-  iotaCertsFullI defEqListI iotaIndexOkI defeqSpineI isPropTypeI headIsProofI proofIrrelI propIrrelI
-  structEtaCertWithI
+  iotaCertsFullI defEqListI iotaIndexOkI defeqSpineI isPropTypeI proofIrrelI structEtaCertWithI
   structEtaFullI structEtaExpandI structEtaCertI majorIsProofI unitLikeFieldsI
   unitLikeStructI unitLikeLoopI structUnitCertI etaCertI formerSortLoopI formerNeverZeroI
   iotaCase3I majorToCtorI prepareMajorI iotaRecI iotaRecAtI rescueInLoopI prepareInLoopI

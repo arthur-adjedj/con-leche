@@ -689,27 +689,6 @@ private theorem isPropType_shift (_henv : EnvWF env)
   cases w <;> try rfl
   case fvar => rw [shiftFrom_fvar]
 
-private theorem headIsProof_shift (_henv : EnvWF env)
-    (ih : ShiftClaims r) {p d : Nat} (hpd : p ≤ d) {a : Expr}
-    (hwa : WScoped d a) :
-    headIsProof r env (d + 1) (shiftFrom p a) = headIsProof r env d a := by
-  simp only [headIsProof, proofHead_shiftFrom, headQuery_shiftFrom]
-  cases hq : headQuery env.find? env.findTable? (proofHead a) with
-  | none => rfl
-  | some q =>
-    cases q with
-    | sortOf cv us => rfl
-    | levelsOf e S tbl pw =>
-      have hwe : WScoped d e := headQuery_WScoped hq hwa
-      simp only [Option.map_some, HeadQuery.shiftFrom]
-      refine bind_congr _ (ih.inferIO hpd hwe) ?_
-      intro te hte
-      refine bind_congr _ (ih.whnf hpd (ih.wsIO hte hwe)) ?_
-      intro w _
-      have h := residualLevels_map_shiftFrom (p := p) S tbl (some w)
-      simp only [Option.map_some] at h
-      rw [h]
-
 private theorem proofIrrel_shift (henv : EnvWF env)
     (ih : ShiftClaims r) {p d : Nat} (hpd : p ≤ d) {a : Expr}
     (hwa : WScoped d a) :
@@ -717,14 +696,9 @@ private theorem proofIrrel_shift (henv : EnvWF env)
   simp only [proofIrrel, proofPW_shiftFrom]
   split
   · rfl
-  refine bind_congr_eq (headIsProof_shift henv ih hpd hwa) ?_
-  intro o _
-  cases o with
-  | some v => rfl
-  | none =>
-    refine bind_congr _ (ih.inferIO hpd hwa) ?_
-    intro ta hta
-    exact isPropType_shift henv ih hpd (ih.wsIO hta hwa)
+  refine bind_congr _ (ih.inferIO hpd hwa) ?_
+  intro ta hta
+  exact isPropType_shift henv ih hpd (ih.wsIO hta hwa)
 
 private theorem structEtaCertWith_shift (henv : EnvWF env)
     (ih : ShiftClaims r) {p d : Nat} (hpd : p ≤ d) {a b wtb : Expr}
@@ -1081,19 +1055,6 @@ private theorem etaCert_shift (_henv : EnvWF env)
     refine bind_congr_eq hde ?_
     intro _ _
     rfl
-
-/-- The hoisted `Prop`-branch test (task #168): the fast arm reads
-head symbols only, which the shift preserves (`notProofFast_shiftFrom`);
-the slow branch is `proofIrrel_shift`'s. -/
-private theorem propIrrel_shift (henv : EnvWF env)
-    (ih : ShiftClaims r) {p d : Nat} (hpd : p ≤ d) {a b : Expr}
-    (hwa : WScoped d a) :
-    propIrrel r env (d + 1) (shiftFrom p a)
-        (shiftFrom p b) =
-      propIrrel r env d a b := by
-  simp only [propIrrel, notProofFast_shiftFrom, isProofFast_shiftFrom]
-  refine ite_congr' (fun _ => rfl) (fun _ => ?_)
-  exact ite_congr' (fun _ => rfl) (fun _ => proofIrrel_shift henv ih hpd hwa)
 
 /-- The projection fire's arity check reads the spine's length only. -/
 private theorem projCertAt_shift {p : Nat} (v : Bool) (c : Name) (args : List Expr) :
@@ -2805,7 +2766,7 @@ private theorem defeqLazy_shift (henv : EnvWF env)
   | some v => rfl
   | none =>
   dsimp only
-  refine bind_congr_eq (propIrrel_shift henv ih hpd hwa) ?_
+  refine bind_congr_eq (proofIrrel_shift henv ih hpd hwa) ?_
   rintro rpi -
   refine ite_congr' (fun _ => rfl) (fun _ => ?_)
   refine bind_congr _ (ih.whnfCore hpd hwa) ?_

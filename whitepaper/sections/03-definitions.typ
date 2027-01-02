@@ -51,8 +51,8 @@ of constants
 #src("whitepaper/Fragment/Rules.lean", 747, 751)[has its declared type] at the
 levels it is used at, and two constants of the same name
 #src("whitepaper/Fragment/Rules.lean", 563, 566)[are compared] through the level oracle
-(in con-leche: #src("ConLeche/Rules/Rel.lean", 659, 665)[inference]
-and #src("ConLeche/Rules/Rel.lean", 374, 378)[equality]).
+(in con-leche: #src("ConLeche/Rules/Rel.lean", 639, 645)[inference]
+and #src("ConLeche/Rules/Rel.lean", 373, 377)[equality]).
 
 #rules(
   rule(name: "const",
@@ -65,7 +65,7 @@ and #src("ConLeche/Rules/Rel.lean", 374, 378)[equality]).
 
 *The $delta$ rule.* A definition #src("whitepaper/Fragment/Rules.lean", 88, 94)[unfolds to its value] at the levels
 it is used at
-(#src("ConLeche/Rules/Rel.lean", 147, 151)[as in con-leche]). With the
+(#src("ConLeche/Rules/Rel.lean", 146, 150)[as in con-leche]). With the
 head rule of @sec:rules, an applied definition unfolds at its head.
 
 #rules(
@@ -179,7 +179,7 @@ gains three cases, one per rule.
   $|arrow(ell)| = |arrow(p)|$ levels: \
   Law 2 says the instantiated
   value is well-denoted and denotes $M(c, phi(arrow(ell)))$, which is
-  #src("ConLeche/Model/Rules/RedSound.lean", 177, 178)[what the constant denotes].
+  #src("ConLeche/Model/Rules/RedSound.lean", 168, 169)[what the constant denotes].
   The redex's semantic invariant is not used.
   @thm:install-def shows the law holds when a definition is added.
 

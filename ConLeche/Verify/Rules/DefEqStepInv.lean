@@ -264,7 +264,7 @@ succeed. -/
 theorem defeqLazy_inv {d : Nat} {a b : Expr}
     (h : defeqLazy μ eager r env d a b = .ok true) :
     quickDefEq μ r d a b = .ok (some true) ∨
-    propIrrel r env d a b = .ok true ∨
+    proofIrrel r env d a = .ok true ∨
     ∃ a' b', r.whnfCore true d a = .ok a' ∧
       r.whnfCore true d b = .ok b' ∧
       (quickDefEq μ r d a' b' = .ok (some true) ∨
@@ -290,7 +290,7 @@ theorem defeqLazy_inv {d : Nat} {a b : Expr}
     exact Or.inl rfl
   | none =>
   dsimp only at h
-  cases hir : propIrrel r env d a b with
+  cases hir : proofIrrel r env d a with
   | error err => rw [hir] at h; exact nomatch h
   | ok r =>
   rw [hir] at h

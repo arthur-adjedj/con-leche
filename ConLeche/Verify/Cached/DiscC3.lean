@@ -574,7 +574,7 @@ end PureMtc
 
 /-! ### The rescue's walks -/
 
-theorem mtcKC_spec (ih : SSimC Tot (.verified lim) eager env G r₀) (henv : EnvWF env) {d : Nat}
+theorem mtcKC_spec (ih : SSimC Tot (.verified lim) eager env G r₀) {d : Nat}
     {major : Expr} {rl : RecRule} {cvj : ConstantVal} {cnP : Nat} {T : Name} {s₀ : CState}
     (hs : CSOK (.verified lim) eager env s₀) (hw : Expr.WScoped d major)
     (hst : isCtorApp env major = false)
@@ -587,7 +587,7 @@ theorem mtcKC_spec (ih : SSimC Tot (.verified lim) eager env G r₀) (henv : Env
       v.OK env ∧ Expr.WScoped d v.expr; FailsOnly Tot⦄ := by
   sym only [conleche_grind, mtcKCont, proofIrrelGate_of, CheckMode.verifiedChecks] =>
     vcgen [mtcKI, certAtI, mkAppNM, ih.inferIO, ih.whnf,
-      ih.defeq, proofIrrelC_spec ih henv] <;> finish
+      ih.defeq, proofIrrelC_spec ih] <;> finish
 
 /-- The walk to a family's sort simulates its pure original. -/
 theorem formerSortLoopC_spec (ih : SSimC Tot cfg eager env G r₀) :
@@ -639,7 +639,7 @@ theorem mtcEtaC_spec (ih : SSimC Tot cfg eager env G r₀) {d : Nat} {major : Ex
   sym only [conleche_grind, mtcEtaCont, etaFabArgsE] =>
     vcgen [mtcEtaI, mkAppNM, ih.inferIO, ih.whnf, projNodesI_eq] <;> finish
 
-theorem mtcBodyC_spec (ih : SSimC Tot (.verified lim) eager env G r₀) (henv : EnvWF env) {d : Nat}
+theorem mtcBodyC_spec (ih : SSimC Tot (.verified lim) eager env G r₀) {d : Nat}
     {major : Expr} {isK : Bool} {rl : RecRule} {cvj : ConstantVal} {cnP : Nat} {T : Name} {cvT : ConstantVal}
     {caps : IndCaps} {s₀ : CState} (hs : CSOK (.verified lim) eager env s₀) (hw : Expr.WScoped d major)
     (hst : isCtorApp env major = false)
@@ -650,10 +650,10 @@ theorem mtcBodyC_spec (ih : SSimC Tot (.verified lim) eager env G r₀) (henv : 
       mtcBodyP (.verified lim) G env d major isK rl cvj cnP T cvT caps = .ok v.expr ∧
       v.OK env ∧ Expr.WScoped d v.expr; FailsOnly Tot⦄ := by
   sym only [conleche_grind, mtcBodyP] =>
-    vcgen [mtcBodyI, mtcKC_spec ih henv hs hw hst, mtcEtaC_spec ih hs hw hst] <;> finish
+    vcgen [mtcBodyI, mtcKC_spec ih hs hw hst, mtcEtaC_spec ih hs hw hst] <;> finish
 
 /-- `majorToCtorI` simulates its pure original. -/
-theorem majorToCtorC_spec (ih : SSimC Tot (.verified lim) eager env G r₀) (henv : EnvWF env)
+theorem majorToCtorC_spec (ih : SSimC Tot (.verified lim) eager env G r₀)
     {d : Nat} {recName : Name} {isK : Bool} {rules : List RecRule} {i : Expr} {s₀ : CState}
     (hs : CSOK (.verified lim) eager env s₀) (hw : Expr.WScoped d i)
     (hG : Tot → Answers (majorToCtor (.verified lim) G env d recName isK rules i)) :
@@ -663,7 +663,7 @@ theorem majorToCtorC_spec (ih : SSimC Tot (.verified lim) eager env G r₀) (hen
       majorToCtor (.verified lim) G env d recName isK rules i = .ok m.expr ∧
       m.OK env ∧ Expr.WScoped d m.expr; FailsOnly Tot⦄ := by
   sym only [conleche_grind, mtc_notSingle] =>
-    vcgen [majorToCtorI_eq, mtcBodyC_spec ih henv hs hw] <;> finish
+    vcgen [majorToCtorI_eq, mtcBodyC_spec ih hs hw] <;> finish
 
 @[conleche_grind →] theorem natMajorToCtor_WScoped {d : Nat} {e v : Expr} (h : natMajorToCtor cfg env e = .ok v)
     (hw : WScoped d e) : WScoped d v :=
@@ -672,7 +672,7 @@ theorem majorToCtorC_spec (ih : SSimC Tot (.verified lim) eager env G r₀) (hen
 /-- The major's preparation, in either order (the K flag is the single
 rule's stored bit, read identically on both sides; off K, the rescue on
 the raw major, then, failing a constructor, the whnf chain). -/
-theorem prepareMajorC_spec (ih : SSimC Tot (.verified lim) eager env G r₀) (henv : EnvWF env)
+theorem prepareMajorC_spec (ih : SSimC Tot (.verified lim) eager env G r₀)
     {d : Nat} {recName : Name} {isK : Bool} {rules : List RecRule} {i : Expr} {s₀ : CState}
     (hs : CSOK (.verified lim) eager env s₀) (hw : Expr.WScoped d i)
     (hG : Tot → Answers (prepareMajor (.verified lim) G env d recName isK rules i)) :
@@ -682,8 +682,8 @@ theorem prepareMajorC_spec (ih : SSimC Tot (.verified lim) eager env G r₀) (he
       prepareMajor (.verified lim) G env d recName isK rules i = .ok m.expr ∧
       m.OK env ∧ Expr.WScoped d m.expr; FailsOnly Tot⦄ := by
   sym only [conleche_grind, prepareMajor] =>
-    vcgen [prepareMajorI.eq_def, majorToCtorC_spec (eager := eager) (env := env) ih henv,
-      majorIsProofC_spec (eager := eager) (env := env) ih henv,
+    vcgen [prepareMajorI.eq_def, majorToCtorC_spec (eager := eager) (env := env) ih,
+      majorIsProofC_spec (eager := eager) (env := env) ih,
       litToCtorIfNatC_spec (cfg := .verified lim) (eager := eager) (env := env), ih.whnf] <;>
       finish
 
@@ -1170,7 +1170,7 @@ theorem iotaRecC_spec (ih : SSimC Tot (.verified lim) eager env G r₀)
   sym only [conleche_grind, Expr.getAppFn_mkAppN, Expr.getAppArgs_mkAppN, getAppFn_const',
       getAppArgs_const', List.nil_append, length_take_of_le hk, Option.isSome_some,
       iotaCertGate_of, CheckMode.verifiedChecks, → EnvWF.rules_ok henv] =>
-    vcgen [iotaRecI_eq, certAtI, instLevelParamsM_eq, prepareMajorC_spec ih henv,
+    vcgen [iotaRecI_eq, certAtI, instLevelParamsM_eq, prepareMajorC_spec ih,
       iotaCertC_spec ih henv (cfg := (.verified lim)) (eager := eager) (env := env),
       ruleBodyAtM_spec (env := env),
       markHypsM_spec (cfg := (.verified lim)) (eager := eager) (env := env)] <;> finish

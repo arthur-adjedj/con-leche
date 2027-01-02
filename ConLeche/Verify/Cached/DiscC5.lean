@@ -790,7 +790,7 @@ would reach `grind` as a lambda it compares by splitting). -/
 
 /-- Past proof irrelevance: the cheap normalization and `quickDefEq`. -/
 @[expose] def bodyPIP (cfg : CoreConfig) (eager : Bool) (a b : Expr) : CheckM Bool := do
-  if ← propIrrel r env depth a b then pure true else
+  if ← proofIrrel r env depth a then pure true else
   let a' ← r.whnfCore true depth a
   let b' ← r.whnfCore true depth b
   quickDefEq cfg r depth a' b' >>= bodyQ2P r env depth cfg eager a' b'
@@ -869,7 +869,7 @@ block its own triple. -/
 /-- Past proof irrelevance (cached). -/
 @[expose] def bodyPII (mode : CheckMode) (fe : FEnv) (eager : Bool) (r₀ : CoreFnsC) (depth : Nat)
     (a b : Expr) : CheckCM Bool := do
-  if ← propIrrelI fe r₀ depth a b then pure true else
+  if ← proofIrrelI fe r₀ depth a then pure true else
   let a' ← r₀.whnfCore .cheap depth a
   let b' ← r₀.whnfCore .cheap depth b
   quickDefEqI mode r₀ depth a' b' >>= bodyQ2I mode fe eager r₀ depth a' b'
@@ -967,7 +967,7 @@ theorem bodyPIC_spec (ih : SSimC Tot (.verified lim) eager env G r₀) (henv : E
     ⦃fun v s' => CSOK (.verified lim) eager env s' ∧
       bodyPIP G env d (.verified lim) eager a b = .ok v; FailsOnly Tot⦄ := by
   sym only [conleche_grind, bodyPIP] =>
-    vcgen [bodyPII, propIrrelC_spec ih henv, ih.whnfCoreFull, ih.whnfCoreCheap, quickDefEqC_spec ih,
+    vcgen [bodyPII, proofIrrelC_spec ih, ih.whnfCoreFull, ih.whnfCoreCheap, quickDefEqC_spec ih,
       bodyQ2C_spec ih henv hl] <;> finish
 
 theorem bodyQ1C_spec (ih : SSimC Tot (.verified lim) eager env G r₀) (henv : EnvWF env)

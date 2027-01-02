@@ -840,81 +840,31 @@ theorem iotaCertsFull_step_inv {r : CoreFns} {env : Env} {d : Nat}
 or the io-inferred sort. -/
 theorem isPropType_inv {r : CoreFns} {env : Env} {d : Nat} {T : Expr}
     (h : isPropType r env d T = .ok true) :
-    isPropFast env.find? env.findTable? T = true ∨
+    (∃ pw, typeSortPW env.find? T = some pw ∧ pw.isProp = true) ∨
     ∃ tt u, r.inferIO d T = .ok tt ∧
       r.whnf d tt = .ok (.sort u) ∧
       Level.isEquiv u .zero = true := by
   unfold isPropType at h
   split at h
   · rename_i pw hpw
-    exact Or.inl (by unfold isPropFast; rw [hpw]; exact Except.ok.inj h)
+    exact Or.inl ⟨pw, hpw, Except.ok.inj h⟩
   · simp only [CheckM.bind_eq_ok] at h
     have ⟨tt, ht, w, hw, h₁⟩ := h
     split at h₁
     · exact Or.inr ⟨tt, _, ht, hw, Except.ok.inj h₁⟩
     · exact nomatch h₁
 
-/-- Inversion of a "proof" off a term's head and one inference about it. -/
-theorem headIsProof_inv {r : CoreFns} {env : Env} {d : Nat} {a : Expr}
-    (h : headIsProof r env d a = .ok (some true)) :
-    (∃ cv us t l, headQuery env.find? env.findTable? (proofHead a) = some (.sortOf cv us) ∧
-      r.inferIO 0 cv.type = .ok t ∧ r.whnf 0 t = .ok (.sort l) ∧
-      (Level.substPW cv.levelParams us (Level.zeronessOf l)).isProp = true) ∨
-    ∃ e S tbl pw te w us,
-      headQuery env.find? env.findTable? (proofHead a) = some (.levelsOf e S tbl pw) ∧
-      r.inferIO d e = .ok te ∧ r.whnf d te = .ok w ∧
-      residualLevels S tbl (some w) = some us ∧
-      (Level.substPW tbl.levelParams us pw).isProp = true := by
-  unfold headIsProof at h
-  split at h
-  · rename_i cv us hq
-    simp only [CheckM.bind_eq_ok] at h
-    have ⟨t, ht, w, hw, h₁⟩ := h
-    split at h₁
-    · exact Or.inl ⟨cv, us, t, _, hq, ht, hw, Option.some.inj (Except.ok.inj h₁)⟩
-    · exact nomatch h₁
-  · rename_i e S tbl pw hq
-    simp only [CheckM.bind_eq_ok] at h
-    have ⟨te, ht, w, hw, h₁⟩ := h
-    obtain ⟨us, hus, hp⟩ := Option.map_eq_some_iff.mp (Except.ok.inj h₁)
-    exact Or.inr ⟨e, S, tbl, pw, te, w, us, hq, ht, hw, hus, hp⟩
-  · exact nomatch h
-
 /-- Inversion of a successful proof-irrelevance certification: the
-head-symbol reader says so, or one inference about the head, or the type is
-a proposition. -/
+head-symbol reader says so, or the type is a proposition. -/
 theorem proofIrrel_inv {r : CoreFns} {env : Env} {d : Nat} {a : Expr}
     (h : proofIrrel r env d a = .ok true) :
-    isProofFast env.find? env.findTable? a = true ∨
-    headIsProof r env d a = .ok (some true) ∨
+    (∃ pw, proofPW env.find? a = some pw ∧ pw.isProp = true) ∨
       ∃ ta, r.inferIO d a = .ok ta ∧ isPropType r env d ta = .ok true := by
   unfold proofIrrel at h
   split at h
   · rename_i pw hpw
-    exact Or.inl (by unfold isProofFast; rw [hpw]; exact Except.ok.inj h)
-  · obtain ⟨o, ho, h⟩ := CheckM.bind_eq_ok.mp h
-    cases o with
-    | some v => exact Or.inr (Or.inl (by rw [ho, Except.ok.inj h]))
-    | none => exact Or.inr (Or.inr (CheckM.bind_eq_ok.mp h))
-
-/-- Inversion of a successful hoisted `Prop`-branch certification
-(task #168): either the fast "yes" arm fired — one side's
-head-symbol reader says "proof" — or the slow
-branch says so.  The fast "not a proof" arm only ever answers
-`false`, so it contributes nothing here.  Ungated since 2026-09-06:
-the arms run in both modes, so no mode conjunct survives. -/
-theorem propIrrel_inv {r : CoreFns} {env : Env} {d : Nat} {a b : Expr}
-    (h : propIrrel r env d a b = .ok true) :
-    (isProofFast env.find? env.findTable? a = true ∨ isProofFast env.find? env.findTable? b = true) ∨
-    proofIrrel r env d a = .ok true := by
-  unfold propIrrel at h
-  split at h
-  · exact nomatch h
-  split at h
-  · rename_i hc
-    simp only [Bool.or_eq_true] at hc
-    exact Or.inl hc
-  · exact Or.inr h
+    exact Or.inl ⟨pw, hpw, Except.ok.inj h⟩
+  · exact Or.inr (CheckM.bind_eq_ok.mp h)
 
 /-- Inversion of a successful structural eta certification. -/
 theorem structEtaCertWith_inv {r : CoreFns} {env : Env} {d : Nat} {a b wtb : Expr}

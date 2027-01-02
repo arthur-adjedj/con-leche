@@ -427,28 +427,14 @@ ConLeche.instDecidableEqName
 # ConLeche.Kernel.NatHash — the runtime's hash of a literal (`@[extern "lean_nat_hash"]`, lean4#16146), once per literal node at construction
 ConLeche.natHash
 
-# ConLeche.Kernel.PropRead — the head-symbol readers of propIrrelI, proofIrrelI, headIsProofI and isPropTypeI: head-only reads of spines and telescopes (they are that fast path)
-ConLeche.Expr.numArgs
+# ConLeche.Kernel.PropRead — the head-symbol readers of proofIrrelI and isPropTypeI: head-only reads of spines and telescopes (they are that fast path)
 ConLeche.Expr.peelPis
-ConLeche.fieldBinders
-ConLeche.fieldSortPWFast
-ConLeche.headProofPW
-ConLeche.headQuery
-ConLeche.headTypePW
-ConLeche.isProofFast
 ConLeche.lamProj?
-ConLeche.notProofFast
 ConLeche.peelPisW
-ConLeche.piBinders
-ConLeche.projPW
-ConLeche.proofHead
-ConLeche.proofPWGo
-ConLeche.proofPWHead
-ConLeche.residualLevels
+ConLeche.proofPW
 ConLeche.residualPW
-ConLeche.structLevels
+ConLeche.typeSortPW
 ConLeche.typeSortPWGo
-ConLeche.typeSortPWHead
 ConLeche.unwrapIdDefs
 
 # ConLeche.Kernel.PropWhen — the PropWhen datum's small operations
@@ -531,7 +517,7 @@ ConLeche.Frontend.joinN
 
 # Plain walks reached from a cached walk or caller, each with its reason.
 ConLeche.Expr.substConst0  # the Nat-op statements' substitution: binder-free application spines of a dozen nodes
-ConLeche.Expr.getAppArgs  # an O(spine) reader: propIrrelI through PropRead.unwrapIdDefs (head spines of identity definitions) and the inductive check's spine reads
+ConLeche.Expr.getAppArgs  # an O(spine) reader: proofIrrelI through PropRead.unwrapIdDefs (head spines of identity definitions) and the inductive check's spine reads
 ConLeche.strLitOfList  # the old string-literal rule's expansion (task #662): builds the literal's `String.ofList [Char.ofNat c, …]`, one node group per character, once per expansion; a construction, no walk
 
 # The inductive check's shared helpers (Kernel/Inductives/*, Kernel/Install): the cached

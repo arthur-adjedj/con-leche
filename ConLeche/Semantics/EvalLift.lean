@@ -133,10 +133,10 @@ theorem WD_liftLooseBVars (a : Nat) : ∀ (e : Expr) (c : Nat) (ρ : BVarIdx →
       (forall_congr' fun x => imp_congr Iff.rfl ?_)))
     · rw [ihb, push_liftV]
     · rw [eval_liftLooseBVars, push_liftV]
-  | letE ty v b iht ihv ihb =>
+  | letE ty v b _ ihv ihb =>
     intro c ρ
     simp only [Expr.liftLooseBVars]
-    rw [WD_letE, WD_letE, iht, ihv, eval_liftLooseBVars, eval_liftLooseBVars, ihb, push_liftV]
+    rw [WD_letE, WD_letE, ihv, eval_liftLooseBVars, ihb, push_liftV]
   | proj s i e ih =>
     intro c ρ
     simp only [Expr.liftLooseBVars]
@@ -248,10 +248,10 @@ theorem WD_instantiateLift (vs : List Expr) : ∀ (e : Expr) (d : Nat) (ρ : BVa
       (forall_congr' fun x => imp_congr Iff.rfl ?_)))
     · rw [ihb (d + 1) (push x ρ) (by rw [hsh]; exact hv), push_ilV]
     · rw [eval_instantiateLift, push_ilV]
-  | letE ty v b iht ihv ihb =>
+  | letE ty v b _ ihv ihb =>
     intro d ρ hv
     simp only [Expr.instantiateLift]
-    rw [WD_letE, WD_letE, iht d ρ hv, ihv d ρ hv, eval_instantiateLift, eval_instantiateLift,
+    rw [WD_letE, WD_letE, ihv d ρ hv, eval_instantiateLift,
       ihb (d + 1) _ (by rw [hsh]; exact hv), push_ilV]
   | proj s i e ih =>
     intro d ρ hv

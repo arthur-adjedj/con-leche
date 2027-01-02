@@ -166,7 +166,7 @@ theorem isPropType_rel (hx : Agree N env₁ env₂) {T : Expr} (hT : Sc N T) :
     Rel TT (isPropType r₂ env₂ d T) (isPropType r₁ env₁ d T) := by
   unfold isPropType
   rw [typeSortPW_ext hx hT]
-  cases typeSortPW env₁.find? env₁.findTable? T with
+  cases typeSortPW env₁.find? T with
   | some pw => exact Rel.ok trivial
   | none =>
     refine Rel.bind (K.inferIO d hT) fun tt htt => Rel.bind (K.whnf d htt) fun w _ => ?_
@@ -174,39 +174,13 @@ theorem isPropType_rel (hx : Agree N env₁ env₂) {T : Expr} (hT : Sc N T) :
     | sort u => exact Rel.triv
     | _ => exact Rel.ok trivial
 
-theorem headIsProof_rel (hx : Agree N env₁ env₂) {a : Expr} (ha : Sc N a) :
-    Rel TT (headIsProof r₂ env₂ d a) (headIsProof r₁ env₁ d a) := by
-  obtain ⟨h₁, h₂, h₃⟩ := headQuery_ext hx (res_proofHead ha)
-  unfold headIsProof
-  rw [h₁]
-  cases hq : headQuery env₁.find? env₁.findTable? (proofHead a) with
-  | none => exact Rel.ok trivial
-  | some q =>
-    cases q with
-    | sortOf cv us =>
-      refine Rel.bind (K.inferIO 0 (h₂ cv us hq)) fun t ht => Rel.bind (K.whnf 0 ht) fun w _ => ?_
-      cases w <;> exact Rel.ok trivial
-    | levelsOf e S tbl pw =>
-      exact Rel.bind (K.inferIO d (h₃ e S tbl pw hq)) fun te hte =>
-        Rel.bind (K.whnf d hte) fun w _ => Rel.ok trivial
-
 theorem proofIrrel_rel (hx : Agree N env₁ env₂) {a : Expr} (ha : Sc N a) :
     Rel TT (proofIrrel r₂ env₂ d a) (proofIrrel r₁ env₁ d a) := by
   unfold proofIrrel
   rw [proofPW_ext hx ha]
   split
   · exact Rel.ok trivial
-  refine Rel.bind (headIsProof_rel K d hx ha) fun o _ => ?_
-  cases o with
-  | some v => exact Rel.ok trivial
-  | none => exact Rel.bind (K.inferIO d ha) fun _ hta => isPropType_rel K d hx hta
-
-theorem propIrrel_rel (hx : Agree N env₁ env₂) {a b : Expr} (ha : Sc N a) (hb : Sc N b) :
-    Rel TT (propIrrel r₂ env₂ d a b) (propIrrel r₁ env₁ d a b) := by
-  unfold propIrrel
-  rw [notProofFast_ext hx ha, notProofFast_ext hx hb, isProofFast_ext hx ha, isProofFast_ext hx hb]
-  exact Rel.ite (fun _ => Rel.ok trivial) fun _ => Rel.ite (fun _ => Rel.ok trivial) fun _ =>
-    proofIrrel_rel K d hx ha
+  exact Rel.bind (K.inferIO d ha) fun _ hta => isPropType_rel K d hx hta
 
 theorem structEtaCertWith_rel (hx : Agree N env₁ env₂) {a b wtb : Expr} (ha : Sc N a)
     (hb : Sc N b) (hw : Sc N wtb) :

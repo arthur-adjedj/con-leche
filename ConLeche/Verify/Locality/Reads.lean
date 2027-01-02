@@ -670,291 +670,56 @@ theorem residualPeel_ext {k : Nat} {e : Expr} (he : Sc N e) :
     residualPW (peelPisW env₂.find? k e) = residualPW (peelPisW env₁.find? k e) := by
   rw [(peelPisW_ext hx k he).1]
 
-/-- What a reader knows of a binder resolves. -/
-def BinderSc (N : Name → Prop) : BinderTy → Prop
-  | .type T => Sc N T
-  | .struct S _ => N S
-
-theorem structLevels_ext {Γ : List BinderTy} (hΓ : ∀ b ∈ Γ, BinderSc N b) :
-    ∀ {e : Expr} (S : Name) (tbl : ProjTable) (n : Nat), Sc N e →
-      structLevels env₂.find? env₂.findTable? Γ e S tbl n =
-        structLevels env₁.find? env₁.findTable? Γ e S tbl n
-  | .app f _, S, tbl, n, h => by
-    simp only [structLevels]
-    exact structLevels_ext hΓ S tbl (n + 1) (res_app.mp h).1
-  | .const c us, S, tbl, n, h => by
-    have hs : N c := h
-    simp only [structLevels]
-    rw [hx.find hs]
-    cases hf : env₁.find? c with
-    | none => rfl
-    | some ci => simp only [(peelPisW_ext hx n (hx.type hs hf)).1]
-  | .fvar _ ty, S, tbl, n, h => by
-    simp only [structLevels, (peelPisW_ext hx n (res_fvar.mp h)).1]
-  | .bvar i, S, tbl, n, _ => by
-    simp only [structLevels]
-    cases hi : Γ[i]? with
-    | none => rfl
-    | some b =>
-      have hb := hΓ b (List.mem_of_getElem? hi)
-      cases b with
-      | type T => simp only [(peelPisW_ext hx n (show Sc N T from hb)).1]
-      | struct S' us => rfl
-  | .proj S' i e, S, tbl, n, h => by
-    have hs := (res_proj.mp h).1
-    simp only [structLevels]
-    rw [hx.table hs]
-    cases hT : env₁.findTable? S' with
-    | none => rfl
-    | some tbl' =>
-      dsimp only
-      split
-      · rename_i hi
-        rw [(peelPisW_ext hx n (hx.entryBody hs (Env.findProj?_of_table hT hi))).1,
-          structLevels_ext hΓ S' tbl' 0 (res_proj.mp h).2]
-      · rfl
-  | .sort _, _, _, _, _ | .lam _ _, _, _, _, _ | .forallE _ _, _, _, _, _
-  | .letE _ _ _, _, _, _, _ | .lit _, _, _, _, _ => rfl
-
-theorem projPW_ext {Γ : List BinderTy} (hΓ : ∀ b ∈ Γ, BinderSc N b) (S : Name) (tbl : ProjTable)
-    {e : Expr} (he : Sc N e) (o : Option PropWhen) :
-    projPW env₂.find? env₂.findTable? Γ S tbl e o =
-      projPW env₁.find? env₁.findTable? Γ S tbl e o := by
-  cases o with
-  | none => rfl
-  | some pw => simp only [projPW, structLevels_ext hx hΓ S tbl 0 he]
-
-theorem headTypePW_ext {Γ : List BinderTy} (hΓ : ∀ b ∈ Γ, BinderSc N b) {h : Expr} (n : Nat)
-    (hh : Sc N h) :
-    headTypePW env₂.find? env₂.findTable? Γ h n =
-      headTypePW env₁.find? env₁.findTable? Γ h n := by
-  match h, hh with
-  | .const I us, hh =>
-    have hs : N _ := hh
-    simp only [headTypePW]
+theorem typeSortPWGo_ext : ∀ (T : Expr) (n : Nat), Sc N T →
+    typeSortPWGo env₂.find? T n = typeSortPWGo env₁.find? T n := by
+  intro T
+  induction T with
+  | forallE _ _ _ ihb =>
+    intro n h; cases n with | zero => exact ihb 0 (res_forall.mp h).2 | succ n => rfl
+  | lam _ _ _ ihb =>
+    intro n h; cases n with | zero => rfl | succ n => exact ihb n (res_lam.mp h).2
+  | letE _ _ _ _ _ ihb => intro n h; exact ihb n (res_let.mp h).2.2
+  | app _ _ ihf _ => intro n h; exact ihf (n + 1) (res_app.mp h).1
+  | fvar _ ty => intro n h; exact residualPeel_ext hx (res_fvar.mp h)
+  | const I us =>
+    intro n h
+    have hs : N I := h
+    simp only [typeSortPWGo]
     rw [hx.find hs]
     cases hf : env₁.find? I with
     | none => rfl
     | some ci =>
       dsimp only
       rw [residualPeel_ext hx (hx.type hs hf)]
-  | .fvar _ ty, hh =>
-    simp only [headTypePW]
-    exact residualPeel_ext hx (res_fvar.mp hh)
-  | .bvar i, _ =>
-    simp only [headTypePW]
-    cases hi : Γ[i]? with
-    | none => rfl
-    | some b =>
-      have hb := hΓ b (List.mem_of_getElem? hi)
-      cases b with
-      | type T => exact residualPeel_ext hx (show Sc N T from hb)
-      | struct S' us => rfl
-  | .proj S i e, hh =>
-    have hs := (res_proj.mp hh).1
-    simp only [headTypePW]
-    rw [hx.table hs]
-    cases hT : env₁.findTable? S with
-    | none => rfl
-    | some tbl =>
-      dsimp only
-      split
-      · rename_i hi
-        rw [residualPeel_ext hx (hx.entryBody hs (Env.findProj?_of_table hT hi)),
-          projPW_ext hx hΓ S tbl (res_proj.mp hh).2]
-      · rfl
-  | .sort _, _ | .app _ _, _ | .lam _ _, _ | .forallE _ _, _ | .letE _ _ _, _
-  | .lit _, _ => rfl
-
-omit hx in
-theorem binderSc_cons {Γ : List BinderTy} (hΓ : ∀ b ∈ Γ, BinderSc N b) {A : Expr}
-    (hA : Sc N A) : ∀ b ∈ BinderTy.type A :: Γ, BinderSc N b := fun b hb =>
-  (List.mem_cons.mp hb).elim (fun h => h ▸ hA) (hΓ b)
-
-theorem typeSortPWGo_ext : ∀ (T : Expr) {Γ : List BinderTy} (n : Nat),
-    (∀ b ∈ Γ, BinderSc N b) → Sc N T →
-      typeSortPWGo env₂.find? env₂.findTable? T Γ n =
-        typeSortPWGo env₁.find? env₁.findTable? T Γ n := by
-  intro T
-  induction T with
-  | forallE A b _ ihb =>
-    intro Γ n hΓ h
-    cases n with
-    | zero => exact ihb 0 (binderSc_cons hΓ (res_forall.mp h).1) (res_forall.mp h).2
-    | succ n => rfl
-  | lam A b _ ihb =>
-    intro Γ n hΓ h
-    cases n with
-    | zero => rfl
-    | succ n => exact ihb n (binderSc_cons hΓ (res_lam.mp h).1) (res_lam.mp h).2
-  | letE A v b _ _ ihb =>
-    intro Γ n hΓ h
-    exact ihb n (binderSc_cons hΓ (res_let.mp h).1) (res_let.mp h).2.2
-  | app f a ihf _ => intro Γ n hΓ h; exact ihf (n + 1) hΓ (res_app.mp h).1
-  | sort u => intro Γ n _ _; rfl
-  | _ => intro Γ n hΓ h; exact headTypePW_ext hx hΓ n h
+  | _ => intro n _; rfl
 
 theorem typeSortPW_ext {T : Expr} (hT : Sc N T) :
-    typeSortPW env₂.find? env₂.findTable? T = typeSortPW env₁.find? env₁.findTable? T :=
-  typeSortPWGo_ext hx T 0 (fun _ h => nomatch h) hT
+    typeSortPW env₂.find? T = typeSortPW env₁.find? T :=
+  typeSortPWGo_ext hx T 0 hT
 
-omit hx in
-theorem res_piBinders : ∀ (n : Nat) {T : Expr} {Γ : List BinderTy}, Sc N T →
-    (∀ b ∈ Γ, BinderSc N b) → ∀ b ∈ piBinders n T Γ, BinderSc N b
-  | 0, _, _, _, hΓ => hΓ
-  | n + 1, T, _, hT, hΓ => by
-    cases T with
-    | forallE A b =>
-      exact res_piBinders n (res_forall.mp hT).2 (binderSc_cons hΓ (res_forall.mp hT).1)
-    | _ => intro _ h; exact nomatch h
-
-/-- The binders of a stored structure's fields are read alike, and resolve. -/
-theorem fieldBinders_ext {S : Name} (hS : N S) (tbl : ProjTable) :
-    fieldBinders env₂.find? S tbl = fieldBinders env₁.find? S tbl ∧
-      ∀ b ∈ fieldBinders env₁.find? S tbl, BinderSc N b := by
-  unfold fieldBinders
-  rw [hx.find hS]
-  refine ⟨rfl, fun b hb => ?_⟩
-  rcases List.mem_cons.mp hb with rfl | hb
-  · exact hS
-  · cases hf : env₁.find? S with
-    | none => rw [hf] at hb; exact nomatch hb
-    | some ci =>
-      rw [hf] at hb
-      exact res_piBinders _ (hx.type hS hf)
-        (fun _ h => absurd h List.not_mem_nil) b hb
-
-theorem fieldSortPW_ext {S : Name} (hS : N S) {tbl : ProjTable} {i : Nat}
-    (hb : Sc N (tbl.entry i).body) :
-    fieldSortPW env₂.find? env₂.findTable? S tbl i =
-      fieldSortPW env₁.find? env₁.findTable? S tbl i := by
-  unfold fieldSortPW
-  rw [(fieldBinders_ext hx hS tbl).1, typeSortPWGo_ext hx _ 0 (fieldBinders_ext hx hS tbl).2 hb]
-
-theorem headProofPW_ext {Γ : List BinderTy} (hΓ : ∀ b ∈ Γ, BinderSc N b) {h : Expr}
-    (hh : Sc N h) :
-    headProofPW env₂.find? env₂.findTable? Γ h =
-      headProofPW env₁.find? env₁.findTable? Γ h := by
-  match h, hh with
-  | .const c us, hh =>
-    have hs : N _ := hh
-    simp only [headProofPW]
+theorem proofPW_ext : ∀ {a : Expr}, Sc N a → proofPW env₂.find? a = proofPW env₁.find? a
+  | .lam _ b, h => by
+    simp only [proofPW]
+    exact proofPW_ext (res_lam.mp h).2
+  | .letE _ _ b, h => by
+    simp only [proofPW]
+    exact proofPW_ext (res_let.mp h).2.2
+  | .app f _, h => by
+    simp only [proofPW]
+    exact proofPW_ext (res_app.mp h).1
+  | .const c us, h => by
+    have hs : N c := h
+    simp only [proofPW]
     rw [hx.find hs]
     cases hf : env₁.find? c with
     | none => rfl
     | some ci =>
       dsimp only
       rw [typeSortPW_ext hx (hx.type hs hf)]
-  | .fvar _ ty, hh =>
-    simp only [headProofPW]
-    exact typeSortPW_ext hx (res_fvar.mp hh)
-  | .bvar i, _ =>
-    simp only [headProofPW]
-    cases hi : Γ[i]? with
-    | none => rfl
-    | some b =>
-      have hb := hΓ b (List.mem_of_getElem? hi)
-      cases b with
-      | type T =>
-        exact typeSortPWGo_ext hx T 0 (fun b h => hΓ b (List.mem_of_mem_drop h)) hb
-      | struct S' us => rfl
-  | .sort _, _ | .forallE _ _, _ | .lit _, _ | .app _ _, _ | .lam _ _, _
-  | .letE _ _ _, _ => rfl
-  | .proj S i e, hh =>
-    have hs := (res_proj.mp hh).1
-    simp only [headProofPW]
-    rw [hx.table hs]
-    cases hT : env₁.findTable? S with
-    | none => rfl
-    | some tbl =>
-      dsimp only
-      split
-      · rename_i hi
-        rw [fieldSortPW_ext hx hs (hx.entryBody hs (Env.findProj?_of_table hT hi)),
-          projPW_ext hx hΓ S tbl (res_proj.mp hh).2]
-      · rfl
-
-theorem proofPWGo_ext : ∀ (a : Expr) {Γ : List BinderTy}, (∀ b ∈ Γ, BinderSc N b) → Sc N a →
-    proofPWGo env₂.find? env₂.findTable? a Γ = proofPWGo env₁.find? env₁.findTable? a Γ := by
-  intro a
-  induction a with
-  | lam A b _ ihb =>
-    intro Γ hΓ h
-    exact ihb (binderSc_cons hΓ (res_lam.mp h).1) (res_lam.mp h).2
-  | letE A v b _ _ ihb =>
-    intro Γ hΓ h
-    exact ihb (binderSc_cons hΓ (res_let.mp h).1) (res_let.mp h).2.2
-  | app f x ihf _ => intro Γ hΓ h; exact ihf hΓ (res_app.mp h).1
-  | _ => intro Γ hΓ h; exact headProofPW_ext hx hΓ h
-
-theorem proofPW_ext {a : Expr} (h : Sc N a) :
-    proofPW env₂.find? env₂.findTable? a = proofPW env₁.find? env₁.findTable? a :=
-  proofPWGo_ext hx a (fun _ h => nomatch h) h
-
-theorem notProofFast_ext {a : Expr} (h : Sc N a) :
-    notProofFast env₂.find? env₂.findTable? a = notProofFast env₁.find? env₁.findTable? a := by
-  unfold notProofFast
-  rw [proofPW_ext hx h]
-
-theorem isProofFast_ext {a : Expr} (h : Sc N a) :
-    isProofFast env₂.find? env₂.findTable? a = isProofFast env₁.find? env₁.findTable? a := by
-  unfold isProofFast
-  rw [proofPW_ext hx h]
-
-omit hx in
-theorem res_proofHead : ∀ {a : Expr}, Sc N a → Sc N (proofHead a)
-  | .lam _ b, h => res_proofHead (a := b) (res_lam.mp h).2
-  | .letE _ _ b, h => res_proofHead (a := b) (res_let.mp h).2.2
-  | .app f _, h => res_proofHead (a := f) (res_app.mp h).1
-  | .bvar _, h | .fvar _ _, h | .sort _, h | .const _ _, h | .forallE _ _, h | .lit _, h
-  | .proj _ _ _, h => h
-
-/-- The question at a head is the same, and is about terms that resolve. -/
-theorem headQuery_ext {h : Expr} (hh : Sc N h) :
-    headQuery env₂.find? env₂.findTable? h = headQuery env₁.find? env₁.findTable? h ∧
-      (∀ cv us, headQuery env₁.find? env₁.findTable? h = some (.sortOf cv us) → Sc N cv.type) ∧
-      (∀ e S tbl pw, headQuery env₁.find? env₁.findTable? h = some (.levelsOf e S tbl pw) →
-        Sc N e) := by
-  refine ⟨?_, ?_, fun e S tbl pw hq => ?_⟩
-  · match h, hh with
-    | .const c us, hh =>
-      have hs : N c := hh
-      simp only [headQuery, hx.find hs]
-    | .proj S i e, hh =>
-      have hs := (res_proj.mp hh).1
-      simp only [headQuery]
-      rw [hx.table hs]
-      cases hT : env₁.findTable? S with
-      | none => rfl
-      | some tbl =>
-        dsimp only
-        split
-        · split
-          · rename_i hi
-            rw [fieldSortPW_ext hx hs (hx.entryBody hs (Env.findProj?_of_table hT hi))]
-          · rfl
-        · rfl
-    | .bvar _, _ | .fvar _ _, _ | .sort _, _ | .forallE _ _, _ | .lit _, _ | .app _ _, _
-    | .lam _ _, _ | .letE _ _ _, _ => rfl
-  · intro cv us hq
-    cases h with
-    | const c vs =>
-      have hs : N c := hh
-      simp only [headQuery] at hq
-      split at hq
-      · rename_i ci hf
-        split at hq
-        · obtain ⟨rfl, rfl⟩ := HeadQuery.sortOf.inj (Option.some.inj hq)
-          exact hx.type hs hf
-        · exact nomatch hq
-      · exact nomatch hq
-    | proj S i e =>
-      simp only [headQuery] at hq
-      repeat' split at hq
-      all_goals simp [Option.map_eq_some_iff] at hq
-    | _ => exact nomatch hq
-  · obtain ⟨i, rfl⟩ := headQuery_levelsOf hq
-    exact (res_proj.mp hh).2
+  | .fvar _ ty, h => by
+    simp only [proofPW]
+    exact typeSortPW_ext hx (res_fvar.mp h)
+  | .bvar _, _ | .sort _, _ | .forallE _ _, _ | .lit _, _ | .proj _ _ _, _ => rfl
 
 end Readers
 

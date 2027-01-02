@@ -1,8 +1,6 @@
 module
 
 public import ConLeche.Rules.Rel
-import ConLeche.Verify.PropRead
-import ConLeche.Verify.EnvWF
 
 @[expose] public section
 
@@ -13,11 +11,10 @@ import ConLeche.Verify.EnvWF
 every projection table `env` has is `env'`'s.  Every rule reads the environment POSITIVELY: a
 premise is a lookup that succeeds (`find? = some`, `findTable? = some`, `findProj? = some`), or a
 Boolean or `Option` reader that answers `true`/`some` only through such lookups
-(`unfoldDefinition`, `natLitStored`, `isProofFast`, `isPropFast`, `unitLikeShape`, `iotaNoCert`,
+(`unfoldDefinition`, `natLitStored`, `proofPW`, `typeSortPW`, `unitLikeShape`, `iotaNoCert`,
 `projGuardRows`, `etaRescueTable?`).  The one reader with a fallback at a
 failed lookup, `unwrapIdDefs` (it stops at a head it cannot unfold), is read only where its
-result is a sort or a `∀`, which a stopped walk never is, or has a stored structure at its head,
-at which no walk goes on.  So every derivation at `env` is one
+result is a sort or a `∀`, which a stopped walk never is.  So every derivation at `env` is one
 at `env'` (`Red.mono`, `DefEq.mono`, `Infer.mono`, …), by a structural induction that rebuilds
 each rule.
 -/
@@ -166,312 +163,56 @@ theorem residualPW_peel_mono {k : Nat} {e : Expr} {pw : PropWhen}
     | sort u => rw [peelPisW_mono hf k e _ hp (by simp [Expr.getAppFn])]; exact h
     | _ => exact nomatch h
 
-/-- `unwrapIdDefs` stops at a head it does not unfold; a result whose head is stored is the same
-at an extension. -/
-theorem unwrapIdDefs_mono_const {S : Name} (hS : (f S).isSome = true) :
-    ∀ (k : Nat) (e : Expr) {us : List Level}, (unwrapIdDefs f k e).getAppFn = .const S us →
-      unwrapIdDefs f' k e = unwrapIdDefs f k e
-  | 0, _, _, _ => rfl
-  | k + 1, e, us, hr => by
-    unfold unwrapIdDefs at hr ⊢
-    cases hfe : e.getAppFn with
-    | const c us' =>
-      simp only [hfe] at hr ⊢
-      cases hfc : f c with
-      | none =>
-        simp only [hfc] at hr
-        rw [hfe] at hr
-        obtain ⟨rfl, rfl⟩ := Expr.const.inj hr
-        rw [hfc] at hS
-        exact nomatch hS
-      | some ci =>
-        rw [hf c ci hfc]
-        simp only [hfc] at hr ⊢
-        cases ci with
-        | defnInfo _ v _ =>
-          simp only at hr ⊢
-          cases hl : lamProj? 0 v with
-          | none => rfl
-          | some p =>
-            obtain ⟨k', j⟩ := p
-            simp only [hl] at hr ⊢
-            split
-            · rename_i hle
-              simp only [hle, ↓reduceIte] at hr
-              exact unwrapIdDefs_mono_const hS k _ hr
-            · rfl
-        | _ => rfl
-    | _ => rfl
-
-theorem peelPisW_mono_const {S : Name} (hS : (f S).isSome = true) :
-    ∀ (k : Nat) (e r : Expr) {us : List Level}, peelPisW f k e = some r →
-      r.getAppFn = .const S us → peelPisW f' k e = some r
-  | 0, e, r, _, h, hr => by
-    simp only [peelPisW, Option.some.injEq] at h ⊢
-    subst h
-    exact unwrapIdDefs_mono_const hf hS 4 e hr
-  | k + 1, e, r, _, h, hr => by
-    rw [peelPisW_succ_eq] at h ⊢
-    split at h
-    · rename_i a b hu
-      rw [unwrapIdDefs_mono hf 4 _ (by rw [hu]; simp [Expr.getAppFn]), hu]
-      exact peelPisW_mono_const hS k b r h hr
-    · exact nomatch h
-
-theorem residualLevels_mono {S : Name} (hS : (f S).isSome = true) {tbl : ProjTable} {k : Nat}
-    {e : Expr} {us : List Level} (h : residualLevels S tbl (peelPisW f k e) = some us) :
-    residualLevels S tbl (peelPisW f' k e) = some us := by
-  cases hp : peelPisW f k e with
-  | none => rw [hp] at h; exact nomatch h
-  | some r =>
-    rw [hp] at h
-    have h' := h
-    simp only [residualLevels] at h'
-    split at h'
-    · rename_i S' vs hfn
-      split at h'
-      · rename_i hc
-        rw [peelPisW_mono_const hf hS k e r hp (hc.1 ▸ hfn)]
-        exact h
-      · exact nomatch h'
-    · exact nomatch h'
-
-variable {g g' : Name → Option ProjTable} (hg : ∀ n t, g n = some t → g' n = some t)
-  (hgf : ∀ n t, g n = some t → (f n).isSome = true)
-include hg hgf
-
-theorem structLevels_mono {Γ : List BinderTy} :
-    ∀ (e : Expr) {S : Name} {tbl : ProjTable} {n : Nat} {us : List Level},
-      (f S).isSome = true → structLevels f g Γ e S tbl n = some us →
-      structLevels f' g' Γ e S tbl n = some us := by
-  intro e
-  induction e with
-  | app fn a ih _ => intro S tbl n us hS h; exact ih hS h
-  | const c vs =>
-    intro S tbl n us hS h
-    simp only [structLevels] at h ⊢
-    split at h
-    · rename_i ci hc
-      rw [hf c ci hc]
-      split at h
-      · rename_i hl
-        obtain ⟨us', h', rfl⟩ := Option.map_eq_some_iff.mp h
-        simp only [hl, ↓reduceIte, residualLevels_mono hf hS h', Option.map_some]
-      · exact nomatch h
-    · exact nomatch h
-  | fvar _ ty => intro S tbl n us hS h; exact residualLevels_mono hf hS h
-  | bvar i =>
-    intro S tbl n us hS h
-    simp only [structLevels] at h ⊢
-    split at h
-    · exact residualLevels_mono hf hS h
-    · exact h
-    · exact nomatch h
-  | proj S' i e ih =>
-    intro S tbl n us hS h
-    simp only [structLevels] at h ⊢
-    split at h
-    · rename_i tbl' ht
-      rw [hg S' tbl' ht]
-      split at h
-      · rename_i hi
-        split at h
-        · rename_i vs hvs
-          obtain ⟨us', h', rfl⟩ := Option.map_eq_some_iff.mp h
-          simp only [hi, ↓reduceIte, residualLevels_mono hf hS hvs,
-            ih (hgf S' tbl' ht) h', Option.map_some]
-        · exact nomatch h
-      · exact nomatch h
-    · exact nomatch h
-  | _ => intro S tbl n us _ h; exact nomatch h
-
-theorem projPW_mono {Γ : List BinderTy} {S : Name} {tbl : ProjTable} {e : Expr}
-    {o o' : Option PropWhen} {pw : PropWhen} (hS : (f S).isSome = true)
-    (ho : ∀ q, o = some q → o' = some q) (h : projPW f g Γ S tbl e o = some pw) :
-    projPW f' g' Γ S tbl e o' = some pw := by
-  cases o with
-  | none => exact nomatch h
-  | some q =>
-    rw [ho q rfl]
-    simp only [projPW] at h ⊢
-    split at h
-    · rename_i hn; simp only [hn, ↓reduceIte]; exact h
-    · rename_i hn
-      obtain ⟨us, h', rfl⟩ := Option.map_eq_some_iff.mp h
-      simp only [hn, Bool.false_eq_true, ↓reduceIte, structLevels_mono hf hg hgf e hS h',
-        Option.map_some]
-
-theorem headTypePW_mono {Γ : List BinderTy} {h : Expr} {n : Nat} {pw : PropWhen}
-    (hp : headTypePW f g Γ h n = some pw) : headTypePW f' g' Γ h n = some pw := by
-  cases h with
-  | const I us =>
-    simp only [headTypePW] at hp ⊢
-    split at hp
-    · rename_i ci hI
-      rw [hf I ci hI]
+theorem typeSortPWGo_mono : ∀ (T : Expr) (n : Nat) {pw : PropWhen},
+    typeSortPWGo f T n = some pw → typeSortPWGo f' T n = some pw
+  | .forallE _ b, 0, _, hp => typeSortPWGo_mono b 0 hp
+  | .lam _ b, n + 1, _, hp => typeSortPWGo_mono b n hp
+  | .letE _ _ b, n, _, hp => typeSortPWGo_mono b n hp
+  | .app fn _, n, _, hp => typeSortPWGo_mono fn (n + 1) hp
+  | .sort _, _, _, hp => hp
+  | .fvar _ _, _, _, hp => residualPW_peel_mono hf hp
+  | .const I us, n, _, hp => by
+    simp only [typeSortPWGo] at hp ⊢
+    cases hI : f I with
+    | none => rw [hI] at hp; exact nomatch hp
+    | some ci =>
+      rw [hI] at hp; rw [hf I ci hI]
+      simp only at hp ⊢
       split at hp
       · rename_i hl
-        obtain ⟨q, hq, rfl⟩ := Option.map_eq_some_iff.mp hp
-        simp only [hl, ↓reduceIte, residualPW_peel_mono hf hq, Option.map_some]
+        simp only [hl, ↓reduceIte]
+        cases hr : residualPW (peelPisW f n ci.toConstantVal.type) with
+        | none => rw [hr] at hp; exact nomatch hp
+        | some q => rw [hr] at hp; rw [residualPW_peel_mono hf hr]; exact hp
       · exact nomatch hp
-    · exact nomatch hp
-  | fvar _ ty => exact residualPW_peel_mono hf hp
-  | bvar i =>
-    simp only [headTypePW] at hp ⊢
-    split at hp
-    · exact residualPW_peel_mono hf hp
-    · exact nomatch hp
-  | proj S i e =>
-    simp only [headTypePW] at hp ⊢
-    split at hp
-    · rename_i tbl ht
-      rw [hg S tbl ht]
-      split at hp
-      · rename_i hi
-        simp only [hi, ↓reduceIte]
-        exact projPW_mono hf hg hgf (hgf S tbl ht) (fun q hq => residualPW_peel_mono hf hq) hp
-      · exact nomatch hp
-    · exact nomatch hp
-  | _ => simp [headTypePW] at hp
 
-theorem typeSortPWGo_mono : ∀ (T : Expr) {Γ : List BinderTy} {n : Nat} {pw : PropWhen},
-    typeSortPWGo f g T Γ n = some pw → typeSortPWGo f' g' T Γ n = some pw := by
-  intro T
-  induction T with
-  | forallE A b _ ihb =>
-    intro Γ n pw hp
-    cases n with
-    | zero => exact ihb hp
-    | succ n => exact nomatch hp
-  | lam A b _ ihb =>
-    intro Γ n pw hp
-    cases n with
-    | zero => exact nomatch hp
-    | succ n => exact ihb hp
-  | letE A v b _ _ ihb => intro Γ n pw hp; exact ihb hp
-  | app fn a ih _ => intro Γ n pw hp; exact ih hp
-  | sort u => intro Γ n pw hp; exact hp
-  | _ => intro Γ n pw hp; exact headTypePW_mono hf hg hgf hp
-
-theorem typeSortPW_mono {T : Expr} {pw : PropWhen} (hp : typeSortPW f g T = some pw) :
-    typeSortPW f' g' T = some pw :=
-  typeSortPWGo_mono hf hg hgf T hp
-
-omit hg hgf in
-/-- What the reader knows of a field's binders is known at an extension: it is the former's
-telescope, and the former is stored. -/
-theorem fieldBinders_mono {S : Name} (hS : (f S).isSome = true) (tbl : ProjTable) :
-    fieldBinders f' S tbl = fieldBinders f S tbl := by
-  obtain ⟨ci, hci⟩ := Option.isSome_iff_exists.mp hS
-  simp only [fieldBinders, hci, hf S ci hci]
-
-theorem fieldSortPW_mono {S : Name} (hS : (f S).isSome = true) {tbl : ProjTable} {i : Nat}
-    {pw : PropWhen} (hp : fieldSortPW f g S tbl i = some pw) :
-    fieldSortPW f' g' S tbl i = some pw := by
-  unfold fieldSortPW at hp ⊢
-  rw [fieldBinders_mono hf hS]
-  exact typeSortPWGo_mono hf hg hgf _ hp
-
-theorem headProofPW_mono {Γ : List BinderTy} {e : Expr} {pw : PropWhen}
-    (hp : headProofPW f g Γ e = some pw) : headProofPW f' g' Γ e = some pw := by
-  cases e with
-  | const c us =>
-    simp only [headProofPW] at hp ⊢
-    split at hp
-    · rename_i ci hc
-      rw [hf c ci hc]
+theorem proofPW_mono : ∀ (e : Expr) {pw : PropWhen}, proofPW f e = some pw →
+    proofPW f' e = some pw
+  | .lam _ b, _, hp => proofPW_mono b hp
+  | .letE _ _ b, _, hp => proofPW_mono b hp
+  | .app fn _, _, hp => proofPW_mono fn hp
+  | .sort _, _, hp | .forallE _ _, _, hp | .lit _, _, hp => hp
+  | .fvar _ ty, _, hp => typeSortPWGo_mono hf ty 0 hp
+  | .const c us, _, hp => by
+    simp only [proofPW] at hp ⊢
+    cases hc : f c with
+    | none => rw [hc] at hp; exact nomatch hp
+    | some ci =>
+      rw [hc] at hp; rw [hf c ci hc]
+      simp only at hp ⊢
       split at hp
       · rename_i hl
-        obtain ⟨q, hq, rfl⟩ := Option.map_eq_some_iff.mp hp
-        simp only [hl, ↓reduceIte, typeSortPW_mono hf hg hgf hq, Option.map_some]
+        simp only [hl, ↓reduceIte]
+        cases ht : typeSortPW f ci.toConstantVal.type with
+        | none => rw [ht] at hp; exact nomatch hp
+        | some q =>
+          rw [ht] at hp
+          rw [typeSortPW, typeSortPWGo_mono hf _ _ ht]; exact hp
       · exact nomatch hp
-    · exact nomatch hp
-  | fvar _ ty => exact typeSortPW_mono hf hg hgf hp
-  | bvar i =>
-    simp only [headProofPW] at hp ⊢
-    split at hp
-    · exact typeSortPWGo_mono hf hg hgf _ hp
-    · exact nomatch hp
-  | proj S i e =>
-    simp only [headProofPW] at hp ⊢
-    split at hp
-    · rename_i tbl ht
-      rw [hg S tbl ht]
-      split at hp
-      · rename_i hi
-        simp only [hi, ↓reduceIte]
-        exact projPW_mono hf hg hgf (hgf S tbl ht)
-          (fun q hq => fieldSortPW_mono hf hg hgf (hgf S tbl ht) hq) hp
-      · exact nomatch hp
-    · exact nomatch hp
-  | _ => exact hp
-
-theorem proofPWGo_mono : ∀ (e : Expr) {Γ : List BinderTy} {pw : PropWhen},
-    proofPWGo f g e Γ = some pw → proofPWGo f' g' e Γ = some pw := by
-  intro e
-  induction e with
-  | lam A b _ ihb => intro Γ pw hp; exact ihb hp
-  | letE A v b _ _ ihb => intro Γ pw hp; exact ihb hp
-  | app fn a ih _ => intro Γ pw hp; exact ih hp
-  | _ => intro Γ pw hp; exact headProofPW_mono hf hg hgf hp
-
-theorem isProofFast_mono {e : Expr} (hp : isProofFast f g e = true) :
-    isProofFast f' g' e = true := by
-  unfold isProofFast at hp ⊢
-  cases hq : proofPW f g e with
-  | none => rw [hq] at hp; exact nomatch hp
-  | some q => rw [hq] at hp; rw [proofPW, proofPWGo_mono hf hg hgf e hq]; exact hp
-
-theorem isPropFast_mono {e : Expr} (hp : isPropFast f g e = true) :
-    isPropFast f' g' e = true := by
-  unfold isPropFast at hp ⊢
-  cases hq : typeSortPW f g e with
-  | none => rw [hq] at hp; exact nomatch hp
-  | some q => rw [hq] at hp; rw [typeSortPW_mono hf hg hgf hq]; exact hp
-
-theorem headQuery_mono {h : Expr} {q : HeadQuery} (hq : headQuery f g h = some q) :
-    headQuery f' g' h = some q := by
-  cases h with
-  | const c us =>
-    simp only [headQuery] at hq ⊢
-    split at hq
-    · rename_i ci hc; rw [hf c ci hc]; exact hq
-    · exact nomatch hq
-  | proj S i e =>
-    simp only [headQuery] at hq ⊢
-    split at hq
-    · rename_i hb
-      split at hq
-      · rename_i tbl ht
-        rw [hg S tbl ht]
-        split at hq
-        · rename_i hi
-          obtain ⟨pw, hp, rfl⟩ := Option.map_eq_some_iff.mp hq
-          simp only [hb, hi, ↓reduceIte, fieldSortPW_mono hf hg hgf (hgf S tbl ht) hp,
-            Option.map_some]
-        · exact nomatch hq
-      · exact nomatch hq
-    · exact nomatch hq
-  | _ => exact nomatch hq
 
 end Readers
 
 namespace Ext
-
-theorem proofFast (h : Ext env env') {e : Expr}
-    (hp : isProofFast env.find? env.findTable? e = true) :
-    isProofFast env'.find? env'.findTable? e = true :=
-  isProofFast_mono h.find h.table (fun _ _ ht => (Env.findTable?_mem ht).2.2) hp
-
-theorem propFast (h : Ext env env') {e : Expr}
-    (hp : isPropFast env.find? env.findTable? e = true) :
-    isPropFast env'.find? env'.findTable? e = true :=
-  isPropFast_mono h.find h.table (fun _ _ ht => (Env.findTable?_mem ht).2.2) hp
-
-theorem headQuery (h : Ext env env') {e : Expr} {q : HeadQuery}
-    (hq : headQuery env.find? env.findTable? e = some q) :
-    ConLeche.headQuery env'.find? env'.findTable? e = some q :=
-  headQuery_mono h.find h.table (fun _ _ ht => (Env.findTable?_mem ht).2.2) hq
 
 theorem ctorFamily (h : Ext env env') {I : Name} {r : ConstantVal × IndCaps}
     (hc : ctorFamily env.find? I = some r) : ctorFamily env'.find? I = some r := by
@@ -589,7 +330,6 @@ theorem DefEq.mono (hx : Ext env env') :
   | _, _, _, .eta hn i₁ r e₁ e₂ i₂ e₃ =>
     .eta hn (Infer.mono hx i₁) (Red.mono hx r) (DefEq.mono hx e₁) (DefEq.mono hx e₂)
       (Infer.mono hx i₂) (DefEq.mono hx e₃)
-  | _, _, _, .proofFast h => .proofFast (hx.proofFast h)
   | _, _, _, .proofIrrel p => .proofIrrel (ProofTm.mono hx p)
   | _, _, _, .structEta i r h₃ h₄ h₅ h₆ h₇ h₈ h₉ h₁₀ h₁₁ h₁₂ h₁₃ h₁₄ dl₁ dl₂ =>
     .structEta (Infer.mono hx i) (Red.mono hx r) h₃ (hx.find _ _ h₄) h₅ h₆ (hx.find _ _ h₇)
@@ -615,15 +355,13 @@ theorem DefEqExpand.mono (hx : Ext env env') :
 
 theorem PropTy.mono (hx : Ext env env') :
     ∀ {d : Nat} {T : Expr}, PropTy env d T → PropTy env' d T
-  | _, _, .fast h => .fast (hx.propFast h)
+  | _, _, .fast h hp => .fast (typeSortPWGo_mono hx.find _ _ h) hp
   | _, _, .sort i r h => .sort (Infer.mono hx i) (Red.mono hx r) h
 
 theorem ProofTm.mono (hx : Ext env env') :
     ∀ {d : Nat} {a : Expr}, ProofTm env d a → ProofTm env' d a
-  | _, _, .fast h => .fast (hx.proofFast h)
+  | _, _, .fast h hp => .fast (proofPW_mono hx.find _ h) hp
   | _, _, .type i p => .type (Infer.mono hx i) (PropTy.mono hx p)
-  | _, _, .const q i r h => .const (hx.headQuery q) (Infer.mono hx i) (Red.mono hx r) h
-  | _, _, .proj q i r h₁ h₂ => .proj (hx.headQuery q) (Infer.mono hx i) (Red.mono hx r) h₁ h₂
 
 theorem UnitLike.mono (hx : Ext env env') :
     ∀ {d : Nat} {T : Expr}, UnitLike env d T → UnitLike env' d T

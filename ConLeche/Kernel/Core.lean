@@ -275,82 +275,33 @@ def iotaIndexOk (r : CoreFns) (env : Env) (depth : Nat) (mI rP cnP : Nat)
 (`typeSortPW`, `ConLeche/Kernel/PropRead.lean`) where it has an answer, either way; else
 `T`'s io-inferred type head-normalises to a sort equivalent to `Prop`. -/
 def isPropType (r : CoreFns) (env : Env) (depth : Nat) (T : Expr) : CheckM Bool :=
-  match typeSortPW env.find? env.findTable? T with
+  match typeSortPW env.find? T with
   | some pw => pure pw.isProp
   | none => do
     match ← r.whnf depth (← r.inferIO depth T) with
     | .sort u => pure (Level.isEquiv u .zero)
     | _ => pure false
 
-/-- **Is a term a proof, off its head and one inference about it** (`headQuery`): official's
-`const_proof_level`, where a constant's declared type gives no answer, and
-`instantiate_proj_level`.  A constant's stored type is inferred once, at its own level
-parameters, and its sort then instantiated.  `none`: no answer. -/
-def headIsProof (r : CoreFns) (env : Env) (depth : Nat) (a : Expr) : CheckM (Option Bool) :=
-  match headQuery env.find? env.findTable? (proofHead a) with
-  | some (.sortOf cv us) => do
-    match ← r.whnf 0 (← r.inferIO 0 cv.type) with
-    | .sort l => pure (some (Level.substPW cv.levelParams us (Level.zeronessOf l)).isProp)
-    | _ => pure none
-  | some (.levelsOf e S tbl pw) => do
-    let te ← r.whnf depth (← r.inferIO depth e)
-    pure ((residualLevels S tbl (some te)).map fun us =>
-      (Level.substPW tbl.levelParams us pw).isProp)
-  | none => pure none
+/-- **The proof-irrelevance test** (official's `is_proof`): `a` is a proof by
+the head-symbol reader (`proofPW`, `ConLeche/Kernel/PropRead.lean`) where it
+has an answer, either way; else its io-inferred type is a proposition
+(`isPropType`).  The reader runs **in both modes** (user ruling, 2026-09-06:
+the fast readers are part of the real checker, and the trusted mode is the
+real checker with certification-only work omitted — a reader that replaces
+inference is not certification-only work).
 
-/-- Proof irrelevance certification (official's `is_proof`): `a` is a proof by the head-symbol
-reader (`proofPW`) where it has an answer, either way; else by one inference about its head
-(`headIsProof`), or by its type (`isPropType`).  Nothing is asked of the other side of the comparison: where
+Nothing is asked of the other side of the comparison: where
 the two sides have one type, it is a proof of the same proposition.  Where
 they do not (a spine compared last to first), the comparison claims nothing:
 the claim of a definitional equality is about two sides that are not the
 proof point (`DefEqSem`, `ConLeche/Model/Rules/Motive.lean`), and `a` is. -/
 def proofIrrel (r : CoreFns) (env : Env) (depth : Nat) (a : Expr) :
-    CheckM Bool := do
+    CheckM Bool :=
   -- task #172 B4: every inference here is at the io grade (official's
   -- is_def_eq_proof_irrel runs infer_type — always infer_only)
-  match proofPW env.find? env.findTable? a with
+  match proofPW env.find? a with
   | some pw => pure pw.isProp
-  | none => do
-    match ← headIsProof r env depth a with
-    | some v => pure v
-    | none => isPropType r env depth (← r.inferIO depth a)
-
-/-- **The hoisted proof-irrelevance test** (task #168, Option U):
-`proofIrrel` behind the head-symbol fast arms — official's
-`is_def_eq_proof_irrel`; the unit-like test is `stuckIrrel`'s
-`structUnitCert` (official's `is_def_eq_unit_like`, the last test of
-`is_def_eq_core`).
-
-Before the io inferences, the head-symbol readers decide both fast
-arms, **in both modes** (user ruling, 2026-09-06: the fast readers are
-part of the real checker, and the trusted mode is the real checker
-with certification-only work omitted — a reader that replaces
-inference is not certification-only work).  The **"not a proof" arm**:
-a side whose head-symbol datum says "not a proposition" refuses the
-shortcut outright (`notProofFast`, `ConLeche/Kernel/PropRead.lean`).
-Refusing is always sound — the P row is stated at `.ok true` — and the
-arm's obligation is *agreement* with the slow path, recorded by the
-censuses (DESIGN.md, task #168: 0 disagreements in 7.5 M calls; and
-"Head-symbol readers under binders and projections", 2027-01-01).
-The **"yes" arm** (`isProofFast` on either side → `true`) is
-justified by the squash regime, stage 3 of the same design
-(`prf_of_isProofFast`, `ConLeche/Model/Rules/ProofFastSound.lean`), which the
-verified mode's `DefEq.proofFast` rule consumes; the trusted mode is unverified and
-inherits the arm without a row, as it inherits every other body.
-
-Where both readers are silent, `a` is tested with the help of inference
-(`proofIrrel`). -/
-def propIrrel (r : CoreFns) (env : Env) (depth : Nat) (a b : Expr) :
-    CheckM Bool := do
-  if notProofFast env.find? env.findTable? a || notProofFast env.find? env.findTable? b then
-    pure false
-  else if isProofFast env.find? env.findTable? a || isProofFast env.find? env.findTable? b then
-    -- the yes arm (task #168 stage 3): one head's data say
-    -- "a proposition at every valuation" — justified by the squash
-    -- regime (`prf_of_isProofFast`, `ConLeche/Model/Rules/ProofFastSound.lean`)
-    pure true
-  else proofIrrel r env depth a
+  | none => do isPropType r env depth (← r.inferIO depth a)
 
 /-- The structure-eta certificate against the weak-head-normal type
 `wtb` of the stuck side `b` (`structEtaCert` below reduces it). -/
@@ -1796,7 +1747,7 @@ def defeqLazy (eager : Bool) (r : CoreFns) (env : Env) (depth : Nat) (a b : Expr
   | none =>
   -- task #333: proof irrelevance on the UNREDUCED sides, before any
   -- head normalization (a proof is never reduced to be compared)
-  if ← propIrrel r env depth a b then pure true else
+  if ← proofIrrel r env depth a then pure true else
   let a' ← r.whnfCore true depth a
   let b' ← r.whnfCore true depth b
   match ← quickDefEq cfg r depth a' b' with

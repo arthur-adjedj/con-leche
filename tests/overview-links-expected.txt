@@ -311,44 +311,41 @@
 == ConLeche/Kernel/Env.lean#L55
     55  inductive CheckMode where
 
-== ConLeche/Kernel/Core.lean#L1136
-  1136  def whnfBody (r : CoreFns) (env : Env) : Nat → Expr → CheckM Expr :=
+== ConLeche/Kernel/Core.lean#L1087
+  1087  def whnfBody (r : CoreFns) (env : Env) : Nat → Expr → CheckM Expr :=
 
-== ConLeche/Kernel/Core.lean#L1806-L1824
-  1806    | .verdict v => pure v
-  1807    | .unknown a₁ b₁ =>
-  1808    if ← defeqProjPair cfg r env depth a₁ b₁ then pure true else
-  1809    -- the full `whnfCore` can only differ from the cheap one where the
-  1810    -- cheap mode left a projection stuck, which is then the spine head
-  1811    -- (`whnfCore` stops there); without one, the restart's test
-  1812    -- would find both sides unchanged, so it is skipped (cost only)
-  1813    if !a₁.headIsProj && !b₁.headIsProj then defeqStuck cfg r env depth a₁ b₁ else
-  1814    let a₂ ← r.whnfCore false depth a₁
-  1815    let b₂ ← r.whnfCore false depth b₁
-  1816    if a₂ == a₁ && b₂ == b₁ then defeqStuck cfg r env depth a₁ b₁
-  1817    else r.defeq depth a₂ b₂
-  1818  
-  1819  /-- **The definitional-equality body** (the official kernel's
-  1820  `is_def_eq_core`): the syntactic fast path, the constructor shortcut,
-  1821  then the lazy comparison (`defeqLazy`).
-  1822  
-  1823  **The constructor shortcut** generalises official `is_def_eq_core`'s
-  1824  eq-true clause (`type_checker.cpp:1093-1101`: the right side
+== ConLeche/Kernel/Core.lean#L1757-L1775
+  1757    | .verdict v => pure v
+  1758    | .unknown a₁ b₁ =>
+  1759    if ← defeqProjPair cfg r env depth a₁ b₁ then pure true else
+  1760    -- the full `whnfCore` can only differ from the cheap one where the
+  1761    -- cheap mode left a projection stuck, which is then the spine head
+  1762    -- (`whnfCore` stops there); without one, the restart's test
+  1763    -- would find both sides unchanged, so it is skipped (cost only)
+  1764    if !a₁.headIsProj && !b₁.headIsProj then defeqStuck cfg r env depth a₁ b₁ else
+  1765    let a₂ ← r.whnfCore false depth a₁
+  1766    let b₂ ← r.whnfCore false depth b₁
+  1767    if a₂ == a₁ && b₂ == b₁ then defeqStuck cfg r env depth a₁ b₁
+  1768    else r.defeq depth a₂ b₂
+  1769  
+  1770  /-- **The definitional-equality body** (the official kernel's
+  1771  `is_def_eq_core`): the syntactic fast path, the constructor shortcut,
+  1772  then the lazy comparison (`defeqLazy`).
+  1773  
+  1774  **The constructor shortcut** generalises official `is_def_eq_core`'s
+  1775  eq-true clause (`type_checker.cpp:1093-1101`: the right side
 
-== ConLeche/Kernel/Core.lean#L967
-   967  def recEtaCert (r : CoreFns) (env : Env) (depth : Nat) (a b : Expr) :
+== ConLeche/Kernel/Core.lean#L918
+   918  def recEtaCert (r : CoreFns) (env : Env) (depth : Nat) (a b : Expr) :
 
-== ConLeche/Kernel/PropRead.lean#L396
-   396  @[inline] def proofPW (find? : Name → Option ConstantInfo)
+== ConLeche/Kernel/PropRead.lean#L138
+   138  def proofPW (find? : Name → Option ConstantInfo) : Expr → Option PropWhen
 
-== ConLeche/Kernel/PropRead.lean#L292
-   292  @[inline] def typeSortPW (find? : Name → Option ConstantInfo) (findTable? : Name → Option ProjTable)
+== ConLeche/Kernel/PropRead.lean#L125
+   125  def typeSortPW (find? : Name → Option ConstantInfo) (T : Expr) :
 
-== ConLeche/Kernel/PropRead.lean#L149
-   149  def structLevels (find? : Name → Option ConstantInfo) (findTable? : Name → Option ProjTable)
-
-== ConLeche/Kernel/Core.lean#L289
-   289  def headIsProof (r : CoreFns) (env : Env) (depth : Nat) (a : Expr) : CheckM (Option Bool) :=
+== ConLeche/Kernel/Core.lean#L298
+   298  def proofIrrel (r : CoreFns) (env : Env) (depth : Nat) (a : Expr) :
 
 == ConLeche/Kernel/Core.lean#L277
    277  def isPropType (r : CoreFns) (env : Env) (depth : Nat) (T : Expr) : CheckM Bool :=
@@ -386,8 +383,8 @@
    487      if c == stringOfListName && ofListOn env then some (strLitOfList s) else none
    488    | _, _ => none
 
-== ConLeche/Kernel/Core.lean#L1331
-  1331  def inferBodyIO (r : CoreFns) (env : Env) : Nat → Expr → CheckM Expr :=
+== ConLeche/Kernel/Core.lean#L1282
+  1282  def inferBodyIO (r : CoreFns) (env : Env) : Nat → Expr → CheckM Expr :=
 
 == ConLeche/Verify/Cached/BridgeC.lean#L515
    515  theorem checkDeclStepC_run {env : Env} (henv : EnvWF env) {pd : Declaration}
@@ -401,7 +398,7 @@
    371      (ρ : BVarIdx → V) :
    372      eval M φ (setF σ d x) ρ (e.instantiate1 (.fvar d ty)) = eval M φ σ (push x ρ) e := by
 
-== ConLeche/Semantics/EvalWD.lean#L142-L163
+== ConLeche/Semantics/EvalWD.lean#L142-L161
    142  def WellDenoted (M : Name → List Nat → V) (φ : LevelParam → Nat) (σ : Nat → V) :
    143      (BVarIdx → V) → Expr → Prop
    144    | ρ, .forallE A B =>
@@ -413,21 +410,19 @@
    150      (∀ x, x ∈ˢ eval M φ σ ρ A → WellDenoted M φ σ (push x ρ) b)
    151    | ρ, .app f a =>
    152      WellDenoted M φ σ ρ f ∧ WellDenoted M φ σ ρ a ∧ AppliesTo (eval M φ σ ρ f) (eval M φ σ ρ a)
-   153    | ρ, .letE A v b =>
-   154      (WellDenoted M φ σ ρ A ∧ IsTy (eval M φ σ ρ A) ∧ eval M φ σ ρ v ∈ˢ eval M φ σ ρ A) ∧
-   155      WellDenoted M φ σ ρ v ∧ WellDenoted M φ σ (push (eval M φ σ ρ v) ρ) b
-   156    | ρ, .proj _ i e => WellDenoted M φ σ ρ e ∧ FieldOk (i + 1) (eval M φ σ ρ e)
-   157    | _, .lit (.natVal n) => NatLitOk M n
-   158    | _, .lit (.strVal s) => StrLitOk M s
-   159    | _, .lit (.byteArrayVal b) => ByteLitOk M b
-   160    | _, .bvar _ => True
-   161    | _, .fvar _ _ => True
-   162    | _, .sort _ => True
-   163    | _, .const _ _ => True
+   153    | ρ, .letE _ v b => WellDenoted M φ σ ρ v ∧ WellDenoted M φ σ (push (eval M φ σ ρ v) ρ) b
+   154    | ρ, .proj _ i e => WellDenoted M φ σ ρ e ∧ FieldOk (i + 1) (eval M φ σ ρ e)
+   155    | _, .lit (.natVal n) => NatLitOk M n
+   156    | _, .lit (.strVal s) => StrLitOk M s
+   157    | _, .lit (.byteArrayVal b) => ByteLitOk M b
+   158    | _, .bvar _ => True
+   159    | _, .fvar _ _ => True
+   160    | _, .sort _ => True
+   161    | _, .const _ _ => True
 
-== ConLeche/Semantics/EvalWD.lean#L661-L662
-   661  def FvarsOk (M : Name → List Nat → V) (φ : LevelParam → Nat) (σ : Nat → V) (e : Expr) : Prop :=
-   662    ∀ l ∈ e.fvarLeaves, σ l.1 ∈ˢ eval M φ σ ρ₀ l.2 ∧ WellDenotedTy M φ σ ρ₀ l.2
+== ConLeche/Semantics/EvalWD.lean#L654-L655
+   654  def FvarsOk (M : Name → List Nat → V) (φ : LevelParam → Nat) (σ : Nat → V) (e : Expr) : Prop :=
+   655    ∀ l ∈ e.fvarLeaves, σ l.1 ∈ˢ eval M φ σ ρ₀ l.2 ∧ WellDenotedTy M φ σ ρ₀ l.2
 
 == ConLeche/Model/Env/EnvModel.lean#L76-L105
     76  structure EnvModel (env : Env) where
@@ -521,7 +516,7 @@
     77    cases T with
     78    | forallE ty body => exact ⟨ty, body, rfl⟩
 
-== ConLeche/Rules/Rel.lean#L18-L50
+== ConLeche/Rules/Rel.lean#L18-L49
     18    rule, literal acceleration, δ, the two literal expansions, and the
     19    congruences the bodies recurse through (`appFn`, `projArg`).  `refl`
     20    and `trans` are constructors: a reduction is a denotation identity,
@@ -542,19 +537,18 @@
     35  * `RecEtaTele env d f T e` — a side η-expanded along its type and
     36    reduced, abstracted back to a λ (task #632).
     37  * `PropTy env d T`, `ProofTm env d a` — official's `is_prop` and `is_proof`: the
-    38    head-symbol reader's answer, or what an inference says (the sort of the type, what is missing
-    39    at the term's head).
-    40  * `UnitLike env d T`, `UnitFields env d tele n` — official's
-    41    `is_unit_like` (task #515): a ∀ with a unit-like codomain, or an η
-    42    family whose fields (possibly none) are propositions or unit-like.
-    43  * `Infer env g d e t` — type inference at a grade `g` (`Grade.full` for
-    44    the front door, `Grade.io` for the infer-only lane).  The grade
-    45    propagates to the recursive premises as `CoreFns.ioView` does.  The
-    46    io grade is Lean's `infer_only` (task #346; the fragment's `InferIO`,
-    47    `whitepaper/Fragment/IOGrade.lean`): the application rule runs no
-    48    argument certificate, the λ rule no domain-sort check, the `let` rule
-    49    no check of the value (the `g = .full →` premises).  Its claim is the
-    50    hereditary `IORel`, keyed on the type's syntax, not membership.
+    38    head-symbol reader's answer, or what an inference says.
+    39  * `UnitLike env d T`, `UnitFields env d tele n` — official's
+    40    `is_unit_like` (task #515): a ∀ with a unit-like codomain, or an η
+    41    family whose fields (possibly none) are propositions or unit-like.
+    42  * `Infer env g d e t` — type inference at a grade `g` (`Grade.full` for
+    43    the front door, `Grade.io` for the infer-only lane).  The grade
+    44    propagates to the recursive premises as `CoreFns.ioView` does.  The
+    45    io grade is Lean's `infer_only` (task #346; the fragment's `InferIO`,
+    46    `whitepaper/Fragment/IOGrade.lean`): the application rule runs no
+    47    argument certificate, the λ rule no domain-sort check, the `let` rule
+    48    no check of the value (the `g = .full →` premises).  Its claim is the
+    49    hereditary `IORel`, keyed on the type's syntax, not membership.
 
 == ConLeche/Verify/Rules/Bridge.lean#L34-L39
     34  theorem bridgeAt (env : Env) (eager : Bool) :
@@ -565,7 +559,7 @@
     39              InferIOBridge env (inferTypeIO (.verified lim) eager env) := by
 
 == ConLeche/Model/Rules/Sound.lean#L51-L52
-    51  theorem red_sound {φ : Name → Nat} (m : EnvModel V env) (hin : RulesInputs m φ) :
+    51  theorem red_sound (m : EnvModel V env) (hin : RulesInputs m φ) :
     52      ∀ {d : Nat} {e e' : Expr}, Red env d e e' → RedSem m.M φ d e e'
 
 == ConLeche/Model/Rules/Recompose.lean#L31-L35
@@ -1047,18 +1041,18 @@
     68        (structProjBodies ms.declared.name p.nP c.2 c.1.type).bind fun bodies =>
     69          (blockTables p rest).map (⟨ms.declared.name, p.lps, p.nP, c.1.name, c.2, bodies⟩ :: ·)
 
-== ConLeche/Kernel/Core.lean#L1184-L1194
-  1184  def checkProjGuard (inf wh : Nat → Expr → CheckM Expr) (env : Env) (entry : ProjEntry)
-  1185      (us : List Level) : CheckM Unit :=
-  1186    match env.find? entry.structName with
-  1187    | some (.indInfo cvT caps) => do
-  1188      match ← projGuardSort wh cvT caps us with
-  1189      | none => pure ()
-  1190      | some guardSort =>
-  1191        match projGuardRows env.find? entry us with
-  1192        | some rows => checkGuardRows inf wh guardSort rows
-  1193        | none => throw (.invalid "projection from a propositional structure must be a proposition")
-  1194    | _ => throw (.invalid "projection from a propositional structure must be a proposition")
+== ConLeche/Kernel/Core.lean#L1135-L1145
+  1135  def checkProjGuard (inf wh : Nat → Expr → CheckM Expr) (env : Env) (entry : ProjEntry)
+  1136      (us : List Level) : CheckM Unit :=
+  1137    match env.find? entry.structName with
+  1138    | some (.indInfo cvT caps) => do
+  1139      match ← projGuardSort wh cvT caps us with
+  1140      | none => pure ()
+  1141      | some guardSort =>
+  1142        match projGuardRows env.find? entry us with
+  1143        | some rows => checkGuardRows inf wh guardSort rows
+  1144        | none => throw (.invalid "projection from a propositional structure must be a proposition")
+  1145    | _ => throw (.invalid "projection from a propositional structure must be a proposition")
 
 == ConLeche/Kernel/FEnv.lean#L203-L228
    203  structure FEnv where

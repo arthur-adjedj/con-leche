@@ -235,31 +235,16 @@ theorem reduceNatI_congr (hfe : fe₁.find? = fe₂.find?) :
   funext at' depth e; rw [reduceNatI.eq_def, reduceNatI.eq_def]
   simp only [FEnv.natLit_congr hfe, whnfArgI_congr hfe, hfe]
 
-/-- `isPropTypeI` reads `fe` only through `find?` and `findTable?`. -/
-theorem isPropTypeI_congr (hfe : fe₁.find? = fe₂.find?)
-    (htb : fe₁.findTable? = fe₂.findTable?) :
+/-- `isPropTypeI` reads `fe` only through `find?`. -/
+theorem isPropTypeI_congr (hfe : fe₁.find? = fe₂.find?) :
     isPropTypeI fe₁ r = isPropTypeI fe₂ r := by
-  funext depth T; rw [isPropTypeI.eq_def, isPropTypeI.eq_def]; simp only [hfe, htb]
+  funext depth T; rw [isPropTypeI.eq_def, isPropTypeI.eq_def]; simp only [hfe]
 
-/-- `headIsProofI` reads `fe` only through `find?` and `findTable?`. -/
-theorem headIsProofI_congr (hfe : fe₁.find? = fe₂.find?)
-    (htb : fe₁.findTable? = fe₂.findTable?) :
-    headIsProofI fe₁ r = headIsProofI fe₂ r := by
-  funext depth a; rw [headIsProofI.eq_def, headIsProofI.eq_def]; simp only [hfe, htb]
-
-/-- `proofIrrelI` reads `fe` only through `find?` and `findTable?`. -/
-theorem proofIrrelI_congr (hfe : fe₁.find? = fe₂.find?)
-    (htb : fe₁.findTable? = fe₂.findTable?) :
+/-- `proofIrrelI` reads `fe` only through `find?`. -/
+theorem proofIrrelI_congr (hfe : fe₁.find? = fe₂.find?) :
     proofIrrelI fe₁ r = proofIrrelI fe₂ r := by
   funext depth a; rw [proofIrrelI.eq_def, proofIrrelI.eq_def]
-  simp only [hfe, htb, headIsProofI_congr hfe htb, isPropTypeI_congr hfe htb]
-
-/-- `propIrrelI` reads `fe` only through `find?` and `findTable?`. -/
-theorem propIrrelI_congr (hfe : fe₁.find? = fe₂.find?)
-    (htb : fe₁.findTable? = fe₂.findTable?) :
-    propIrrelI fe₁ r = propIrrelI fe₂ r := by
-  funext depth a b; rw [propIrrelI.eq_def, propIrrelI.eq_def]
-  simp only [hfe, htb, proofIrrelI_congr hfe htb]
+  simp only [hfe, isPropTypeI_congr hfe]
 
 /-- `structEtaCertWithI` reads `fe` only through `find?` and `findTable?`. -/
 theorem structEtaCertWithI_congr (hfe : fe₁.find? = fe₂.find?)
@@ -308,7 +293,7 @@ theorem unitLikeLoopI_congr (hfe : fe₁.find? = fe₂.find?)
     | zero => funext depth t; rw [unitLikeFieldsI.eq_def, unitLikeFieldsI.eq_def]
     | succ n ih =>
       funext depth t; rw [unitLikeFieldsI.eq_def, unitLikeFieldsI.eq_def]
-      cases t <;> simp only [ih, isPropTypeI_congr hfe htb]
+      cases t <;> simp only [ih, isPropTypeI_congr hfe]
   funext f
   induction f with
   | zero => funext depth t; rw [unitLikeLoopI.eq_def, unitLikeLoopI.eq_def]
@@ -331,14 +316,13 @@ theorem majorToCtorI_congr (hfe : fe₁.find? = fe₂.find?)
     (htb : fe₁.findTable? = fe₂.findTable?) :
     majorToCtorI mode fe₁ r = majorToCtorI mode fe₂ r := by
   funext depth recName isK rules major; rw [majorToCtorI.eq_def, majorToCtorI.eq_def]
-  simp only [ctorViewC_congr hfe, hfe, htb, proofIrrelI_congr hfe htb]
+  simp only [ctorViewC_congr hfe, hfe, htb, proofIrrelI_congr hfe]
 
-/-- `majorIsProofI` reads `fe` only through `find?` and `findTable?`. -/
-theorem majorIsProofI_congr (hfe : fe₁.find? = fe₂.find?)
-    (htb : fe₁.findTable? = fe₂.findTable?) :
+/-- `majorIsProofI` reads `fe` only through `find?`. -/
+theorem majorIsProofI_congr (hfe : fe₁.find? = fe₂.find?) :
     majorIsProofI fe₁ r = majorIsProofI fe₂ r := by
   funext depth rules m; rw [majorIsProofI.eq_def, majorIsProofI.eq_def]
-  simp only [hfe, proofIrrelI_congr hfe htb]
+  simp only [hfe, proofIrrelI_congr hfe]
 
 /-- `prepareMajorI` reads `fe` only through `find?` and `findTable?`. -/
 theorem prepareMajorI_congr (hfe : fe₁.find? = fe₂.find?)
@@ -346,7 +330,7 @@ theorem prepareMajorI_congr (hfe : fe₁.find? = fe₂.find?)
     prepareMajorI mode fe₁ r = prepareMajorI mode fe₂ r := by
   funext depth recName isK rules major; rw [prepareMajorI.eq_def, prepareMajorI.eq_def]
   simp only [majorToCtorI_congr hfe htb, litToCtorIfNatI_congr hfe,
-    majorIsProofI_congr hfe htb]
+    majorIsProofI_congr hfe]
 
 /-- `rescueInLoopI` reads `fe` only through `find?` and `findTable?`. -/
 theorem rescueInLoopI_congr (hfe : fe₁.find? = fe₂.find?)
@@ -361,7 +345,7 @@ theorem prepareInLoopI_congr (hfe : fe₁.find? = fe₂.find?)
     prepareInLoopI mode fe₁ r = prepareInLoopI mode fe₂ r := by
   funext depth recName isK rules major; rw [prepareInLoopI.eq_def, prepareInLoopI.eq_def]
   simp only [rescueInLoopI_congr hfe htb, litToCtorIfNatI_congr hfe, ctorViewC_congr hfe,
-    majorIsProofI_congr hfe htb, headNormalisedFirst_congr hfe htb, isWhnfAnswer_congr hfe]
+    majorIsProofI_congr hfe, headNormalisedFirst_congr hfe htb, isWhnfAnswer_congr hfe]
 
 /-- `iotaRecI` reads `fe` only through `find?` and `findTable?`. -/
 theorem iotaRecI_congr (hfe : fe₁.find? = fe₂.find?)
@@ -514,7 +498,7 @@ theorem stuckIrrelI_congr (hfe : fe₁.find? = fe₂.find?)
     stuckIrrelI mode fe₁ r = stuckIrrelI mode fe₂ r := by
   funext depth a b; rw [stuckIrrelI.eq_def, stuckIrrelI.eq_def]
   simp only [recEtaCertI_congr hfe htb, structEtaCertI_congr hfe htb,
-    structUnitCertI_congr hfe htb, proofIrrelI_congr hfe htb]
+    structUnitCertI_congr hfe htb, proofIrrelI_congr hfe]
 
 /-- `reduceProjCoreF` reads `fe` only through `find?` and `findTable?`. -/
 theorem reduceProjCoreF_congr (hfe : fe₁.find? = fe₂.find?)
@@ -705,7 +689,7 @@ theorem defeqLazyI_congr (hfe : fe₁.find? = fe₂.find?)
     funext depth a b; rw [defeqProjPairI.eq_def, defeqProjPairI.eq_def]
     simp only [lazyDeltaProjReductionI_congr hfe htb]
   funext depth a b; rw [defeqLazyI.eq_def, defeqLazyI.eq_def]
-  simp only [propIrrelI_congr hfe htb,
+  simp only [proofIrrelI_congr hfe,
     lazyDeltaReductionI_congr hfe htb, hpp, defeqStuckI_congr hfe htb]
 
 /-- `defeqBodyI` reads `fe` only through `find?` and `findTable?`. -/

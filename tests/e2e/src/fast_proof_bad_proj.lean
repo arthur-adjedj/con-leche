@@ -1,6 +1,6 @@
 --#export FastProofBad.box
-/- `fast_proof.lean`'s `box` at level 1: field 0 of `Box.{1} Nat` is data, so the datum of its
-   type's sort, zero where `Box`'s parameter is, must be read at the levels of the subject's
+/- `fast_proof.lean`'s `box` at level 1: field 0 of `Box.{1} Nat` is data, so the sort of
+   its type, `Prop` where `Box`'s parameter is zero, must be taken at the levels of the subject's
    structure.  Added with the kernel check skipped. -/
 import Lean
 open Lean Elab Command Meta

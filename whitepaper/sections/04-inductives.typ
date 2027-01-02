@@ -796,7 +796,7 @@ that is the function space's domain, which therefore holds the argument.
 #real[
   The checker substitutes the arguments and fields into $R_j$'s body
   under its leading lambdas at once, the application's β steps
-  (#src("ConLeche/Rules/Rel.lean", 219, 271)[the rule there]).
+  (#src("ConLeche/Rules/Rel.lean", 218, 270)[the rule there]).
   In the checker's rule every premise on the constructor application
   is conditional on the certified case. A K rule, and a family that is
   never a proposition, fire comparing nothing, as in the official
@@ -1001,7 +1001,7 @@ without a certificate, through the projections of the major.
   when it is installed; for any other, the sort is read off the family's
   type where the question is asked. A K rule and a family that is never
   a proposition fire with no check; every
-  #src("ConLeche/Kernel/Core.lean", 600, 608)[other rule] is the
+  #src("ConLeche/Kernel/Core.lean", 551, 559)[other rule] is the
   certified case, as in the fragment.
 ]
 

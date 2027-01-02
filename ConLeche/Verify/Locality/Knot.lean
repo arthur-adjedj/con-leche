@@ -422,7 +422,7 @@ theorem defeqLazy_rel (eager : Bool) {a b : Expr} (ha : Sc N a) (hb : Sc N b) :
   | some v => exact Rel.ok trivial
   | none =>
     dsimp only
-    refine Rel.bind (propIrrel_rel K d hx ha hb) fun p _ => ?_
+    refine Rel.bind (proofIrrel_rel K d hx ha) fun p _ => ?_
     refine Rel.iteB p (fun _ => Rel.ok trivial) fun _ => ?_
     refine Rel.bind (K.whnfCore true d ha) fun a' ha' => Rel.bind (K.whnfCore true d hb) fun b' hb' => ?_
     refine Rel.bind (quickDefEq_rel K d cfg ha' hb') fun o' _ => ?_

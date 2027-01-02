@@ -340,14 +340,8 @@ theorem defeqSpineI_keeps (d a b) : Keeps S (defeqSpineI r d a b) := by
 theorem isPropTypeI_keeps (d T) : Keeps S (isPropTypeI fe r d T) := by
   vcgen [isPropTypeI, h.infer, h.whnf, isEquivLM_keeps S]
 
-theorem headIsProofI_keeps (d a) : Keeps S (headIsProofI fe r d a) := by
-  vcgen [headIsProofI, h.infer, h.whnf]
-
 theorem proofIrrelI_keeps (d a) : Keeps S (proofIrrelI fe r d a) := by
-  vcgen [proofIrrelI, h.infer, headIsProofI_keeps h, isPropTypeI_keeps h]
-
-theorem propIrrelI_keeps (d a b) : Keeps S (propIrrelI fe r d a b) := by
-  vcgen [propIrrelI, proofIrrelI_keeps h]
+  vcgen [proofIrrelI, h.infer, isPropTypeI_keeps h]
 
 omit h in
 theorem projNodesI_keeps (S T b l) : Keeps S (projNodesI T b l) := by
@@ -677,7 +671,7 @@ theorem defeqStuckI_keeps (d a b) : Keeps S (defeqStuckI mode fe r d a b) := by
     etaCertI_keeps h]
 
 theorem defeqLazyI_keeps (d a b) : Keeps S (defeqLazyI mode fe eager r d a b) := by
-  vcgen [defeqLazyI, quickDefEqI_keeps h, propIrrelI_keeps h, h.whnfCore, h.defeq,
+  vcgen [defeqLazyI, quickDefEqI_keeps h, proofIrrelI_keeps h, h.whnfCore, h.defeq,
     lazyDeltaReductionI_keeps h, defeqProjPairI_keeps h, defeqStuckI_keeps h]
 
 theorem defeqBodyI_keeps (d a b) : Keeps S (defeqBodyI mode fe eager r d a b) := by

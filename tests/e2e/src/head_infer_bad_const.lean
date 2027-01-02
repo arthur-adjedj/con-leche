@@ -1,6 +1,6 @@
 --#export HeadInferBad.const
 /- `head_infer.lean`'s `const` at level 1: `mk.{1} Nat 5` is data, and not `mk.{1} Nat 6`.  The
-   sort `Sort u` inferred for `mk`'s type must be read at the levels of the use. -/
+   sort of its type is `U.{1}`, which unfolds to `Type`. -/
 import Lean
 open Lean Elab Command Meta
 namespace HeadInferBad

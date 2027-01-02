@@ -33,7 +33,7 @@ regime: the regime of a binder is the model's business (`Interp.lean`).
 
 They mirror the six relations of `ConLeche/Rules/Rel.lean` (task
 #305) restricted to the fragment: one inference grade instead of two
-(no `appSkip`, no `proofFast`), no projections, literals, rescues or
+(no `appSkip`, no reading of proofs off head symbols), no projections, literals, rescues or
 structure η, and the certificate walks (`CertsF`, `DefEqList`) folded
 into the rules that use them (`Red.iota`).  Each constructor's
 docstring names the constructor of `Rel.lean` it corresponds to.

@@ -1,8 +1,9 @@
 --#export FastProof.box FastProof.relVar FastProof.relField FastProof.lams FastProof.lets FastProof.unitRel FastProof.unitBeta FastProof.unitLet FastProof.nested
-/- Proof irrelevance and the unit-like test off head symbols alone (`isProofFast`, `isPropFast`,
-   `ConLeche/Kernel/PropRead.lean`): each theorem needs a term read as a proof, or a type as a
-   proposition, whose head is a projection (at the levels of its subject's structure: `box`,
-   `nested`), a variable of a projection's type, a bound variable, or behind a `let` or a β-redex.
+/- Proof irrelevance and the unit-like test (`proofIrrel`, `isPropType`,
+   `ConLeche/Kernel/Core.lean`) where a head symbol is no help: each theorem needs a term found to
+   be a proof, or a type a proposition, whose head is a projection (at the levels of its subject's
+   structure: `box`, `nested`), a variable of a projection's type, or a bound variable, also behind
+   a `let` or a β-redex.  The head-symbol readers have no answer there, and inference decides.
    The terms are raw: the elaborator would put the projection functions. -/
 import Lean
 open Lean Elab Command Meta

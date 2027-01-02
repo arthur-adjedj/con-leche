@@ -12,7 +12,7 @@ import ConLeche.Verify.Level
 The inversion of a `DefEq` derivation between two `∀`s (`DefEq.forallE_inv`).  It peels `refl`,
 `symm` and `redL` (no reduction fires on a `∀`: `Red.rigid`) down to `forallE`; every other rule
 needs a head a `∀` is not (a sort, variable, constant, literal, λ, application or projection), a
-proof (a `∀`'s type is a sort, and a sort's type is never `Prop`; `isProofFast` answers "never"
+proof (a `∀`'s type is a sort, and a sort's type is never `Prop`; `proofPW` answers "never"
 at a `∀`), a structure instance or a unit-like type (a `∀`'s type is a sort, which is neither),
 or ends in another comparison of the same two sides (`etaExpand`, whose expansion runs along the
 first side's type, a sort, and so has no step; `recEta`, whose expansion of the second side runs
@@ -30,17 +30,15 @@ theorem Level.isEquiv_succ_zero {u : Level} : Level.isEquiv (.succ u) .zero ≠ 
   have := ConLeche.Level.isEquiv_sound h (fun _ => 0)
   simp [ConLeche.Level.eval] at this
 
-/-- A `∀` is no proof: its io-inferred type, a sort, is no proposition, and its head is itself, never a proof. -/
+/-- A `∀` is no proof: its io-inferred type, a sort, is no proposition. -/
 private theorem forallE_not_proof {d : Nat} {A B : Expr}
     (h : ProofTm env d (.forallE A B)) : False := by
   cases h with
-  | fast h => simp [isProofFast, proofPW, proofPWGo, headProofPW, PropWhen.isProp] at h
-  | const hq => exact nomatch hq
-  | proj hq => exact nomatch hq
+  | fast h hp => obtain rfl := Option.some.inj h; exact nomatch hp
   | type h₁ h₂ =>
   obtain ⟨v, rfl⟩ := Infer.sort_of_rigid h₁ trivial
   cases h₂ with
-  | fast h => simp [isPropFast, typeSortPW, typeSortPWGo, PropWhen.isProp] at h
+  | fast h hp => obtain rfl := Option.some.inj h; exact nomatch hp
   | sort h₂ h₃ h₄ =>
     cases h₂
     have := Red.rigid h₃ trivial
@@ -114,8 +112,6 @@ private theorem defEq_piPair : ∀ {d : Nat} {a b : Expr}, DefEq env d a b → P
   | _, _, _, .app _ _ => trivial
   | _, _, _, .proj _ => trivial
   | _, _, _, .eta .. => trivial
-  | _, a, _, .proofFast hp => by
-    cases a <;> first | trivial | simp [isProofFast, proofPW, proofPWGo, headProofPW, PropWhen.isProp] at hp
   | _, a, _, .proofIrrel h => by
     cases a <;> first | trivial | exact (forallE_not_proof h).elim
   | _, a, _, .structEta _ _ hfn .. => by

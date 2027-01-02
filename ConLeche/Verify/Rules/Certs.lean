@@ -18,7 +18,7 @@ the approximation record; at the knot, `pureFns .verified eager env`).
 
 Each theorem's proof is the site's `Verify` inversion lemma
 (`iotaCertsFull_step_inv`, `defEqList_step_inv`, `proofIrrel_inv`,
-`propIrrel_inv`, `structEtaCertWith_inv`, `structEtaCert_inv`,
+`structEtaCertWith_inv`, `structEtaCert_inv`,
 `structUnitCert_inv`, `etaCert_inv`,
 `defeqSpine_inv`; `stuckIrrel` has none yet
 and is inverted by hand) followed by the one rule.
@@ -76,36 +76,21 @@ theorem defEqList_bridge (hd : DefEqBridge env r.defeq) :
 theorem isPropType_bridge (hw : WhnfBridge env r.whnf)
     (hio : InferIOBridge env r.inferIO) {d : Nat} {T : Expr}
     (h : isPropType r env d T = .ok true) : PropTy env d T := by
-  rcases isPropType_inv h with hf | ⟨tt, u, htt, hwt, hu⟩
-  · exact .fast hf
+  rcases isPropType_inv h with ⟨pw, hpw, hp⟩ | ⟨tt, u, htt, hwt, hu⟩
+  · exact .fast hpw hp
   · exact .sort (hio htt) (hw hwt) hu
 
-/-- `proofIrrel` ⇒ `ProofTm` (`proofIrrel_inv`, `headIsProof_inv`). -/
+/-- `proofIrrel` ⇒ `ProofTm` (`proofIrrel_inv`). -/
 theorem proofTm_bridge (hw : WhnfBridge env r.whnf) (hio : InferIOBridge env r.inferIO)
     {d : Nat} {a : Expr} (h : proofIrrel r env d a = .ok true) : ProofTm env d a := by
-  rcases proofIrrel_inv h with h | h | ⟨ta, hta, hp⟩
-  · exact .fast h
-  · rcases headIsProof_inv h with ⟨cv, us, t, l, hq, ht, hl, hp⟩ |
-      ⟨e, S, tbl, pw, te, w, us, hq, ht, hwh, hus, hp⟩
-    · exact .const hq (hio ht) (hw hl) hp
-    · exact .proj hq (hio ht) (hw hwh) hus hp
+  rcases proofIrrel_inv h with ⟨pw, hpw, hp⟩ | ⟨ta, hta, hp⟩
+  · exact .fast hpw hp
   · exact .type (hio hta) (isPropType_bridge hw hio hp)
 
 /-- `proofIrrel` on the left side ⇒ `DefEq.proofIrrel`. -/
 theorem proofIrrel_bridge (hw : WhnfBridge env r.whnf) (hio : InferIOBridge env r.inferIO)
     {d : Nat} {a b : Expr} (h : proofIrrel r env d a = .ok true) : DefEq env d a b :=
   .proofIrrel (proofTm_bridge hw hio h)
-
-/-- `propIrrel` ⇒ `DefEq.proofFast` (at either side) or `DefEq.proofIrrel`
-(`propIrrel_inv`). -/
-theorem propIrrel_bridge (hw : WhnfBridge env r.whnf) (hio : InferIOBridge env r.inferIO)
-    {d : Nat} {a b : Expr}
-    (h : propIrrel r env d a b = .ok true) :
-    DefEq env d a b := by
-  rcases propIrrel_inv h with (hfa | hfb) | h
-  · exact .proofFast hfa
-  · exact .symm (.proofFast hfb)
-  · exact proofIrrel_bridge hw hio h
 
 /-- `structEtaCertWith` at a given head-normal type ⇒ `DefEq.structEta`
 (`structEtaCertWith_inv`).  The two runs that produced `wtb` are

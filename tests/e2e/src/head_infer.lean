@@ -1,7 +1,7 @@
 --#export HeadInfer.const HeadInfer.proj
-/- Proofs whose head's stored data give no answer, until one inference supplies it
-   (`headIsProof`, `ConLeche/Kernel/Core.lean`).  `const`: the sort of the type of `mk` is hidden
-   behind `U`; inferred at `mk`'s own level parameter it is `Sort u`, so `mk.{0} p h` is a proof.
+/- Proofs whose head's stored data give no answer, so their types are inferred (`proofIrrel`,
+   `ConLeche/Kernel/Core.lean`).  `const`: the sort of the type of `mk` is hidden
+   behind `U`; for `mk.{0} p h : T.{0} p` it is `U.{0}`, which unfolds to `Prop`.
    `proj`: the type of `s` is the structure `Box.{0}` only after unfolding `B`. -/
 import Lean
 open Lean Elab Command Meta

@@ -100,7 +100,7 @@ comment block at the top of `lib.typ`.
 
 7. **`trans` cannot be refuted in the fragment; argue structurally.**
    The task #309 counterexample lives on `DefEq.fvar` ignoring the
-   type a free variable carries, which `DefEq.proofFast` reads; with
+   type a free variable carries, which `DefEq.proofIrrel` can read; with
    contexts instead of typed `fvar`s the fragment has neither rule,
    and no fragment counterexample was found. The paper's argument
    against `trans` is therefore the structural one — the middle term's

@@ -22,7 +22,7 @@ rules:
 | the constructor shortcut | `DefEq.redL` / `DefEq.redR` + the `defeqLazy` bridge |
 | the cheap `whnfCore` of both sides | `DefEq.redBoth` |
 | `quickDefEq` (`QuickExit`) | `refl` / `sort` / `forallE` / `lams` |
-| `propIrrel` | `propIrrel_bridge` |
+| `proofIrrel` | `proofIrrel_bridge` |
 | `defeqOffset` | `refl` / `natZero` / `natSucc` / `app` |
 | `tryUnfoldProjApp` | the `whnfCore` bridge |
 | `lazyDeltaStep` | `Red.strOfList` (the old string-literal rule); `Red.delta` + the `whnfCore` bridge per unfolded side; `defeqSpine_bridge` |
@@ -633,7 +633,7 @@ theorem defeqLazy_bridge (hwc : WhnfCoreBridge env r.whnfCore)
     DefEq env d a b := by
   rcases defeqLazy_inv h with hq₀ | hpi | ⟨a', b', hwa, hwb, hrest⟩
   · exact quickDefEq_bridge hd hi hq₀
-  · exact propIrrel_bridge hw hio hpi
+  · exact proofIrrel_bridge hw hio hpi
   refine DefEq.redBoth (hwc hwa) (hwc hwb) ?_
   rcases hrest with hq | hl | ⟨a₁, b₁, hl, hpp | hst | ⟨a₂, b₂, hwa₂, hwb₂, hre⟩⟩
   · exact quickDefEq_bridge hd hi hq

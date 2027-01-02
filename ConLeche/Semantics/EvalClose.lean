@@ -176,12 +176,11 @@ theorem WD_abstract1F {d : Nat} (x : V) :
       (forall_congr' fun y => imp_congr Iff.rfl ?_) (forall_congr' fun y => imp_congr Iff.rfl ?_)))
     · rw [push_instE]; exact ihb h.2 hf.2
     · rw [push_instE, eval_abstract1F x h.2 hf.2]
-  | letE ty v b iht ihv ihb =>
+  | letE ty v b _ ihv ihb =>
     intro k σ ρ h hf
     simp only [Expr.looseBVarsBounded, Bool.and_eq_true] at h
-    simp only [Expr.abstract1, WD_letE, iht h.1.1 hf.1, eval_abstract1F x h.1.1 hf.1,
-      ihv h.1.2 hf.2.1, eval_abstract1F x h.1.2 hf.2.1]
-    refine and_congr Iff.rfl (and_congr Iff.rfl ?_)
+    simp only [Expr.abstract1, WD_letE, ihv h.1.2 hf.2.1, eval_abstract1F x h.1.2 hf.2.1]
+    refine and_congr Iff.rfl ?_
     rw [push_instE]; exact ihb h.2 hf.2.2
   | proj s i e ih =>
     intro k σ ρ h hf

@@ -35,8 +35,7 @@ checker does):
 * `RecEtaTele env d f T e` — a side η-expanded along its type and
   reduced, abstracted back to a λ (task #632).
 * `PropTy env d T`, `ProofTm env d a` — official's `is_prop` and `is_proof`: the
-  head-symbol reader's answer, or what an inference says (the sort of the type, what is missing
-  at the term's head).
+  head-symbol reader's answer, or what an inference says.
 * `UnitLike env d T`, `UnitFields env d tele n` — official's
   `is_unit_like` (task #515): a ∀ with a unit-like codomain, or an η
   family whose fields (possibly none) are propositions or unit-like.
@@ -58,7 +57,7 @@ checker does):
 the *shape* of the conclusion (the stored data read, the arity tests,
 the level checks).  Pure dispatch guards that only select a branch and
 contribute nothing to the conclusion's shape or to soundness are not
-premises (the `a == b` fast path, `headIsProj`, `notProofFast`,
+premises (the `a == b` fast path, `headIsProj`,
 `isCtorApp`), so the relation is a superset of the run relation, and
 every rule is sound on its own.  No mode index: the relation describes
 the `.verified` checker.
@@ -340,7 +339,7 @@ hand.  `trans` is the unique rule that would break it: its middle
 term comes from nowhere, and with it two rules that are each sound
 alone meet — `fvar` compares free variables by index only (their
 types are not compared, as the checker does not), while
-`proofFast` *reads* a head's stored data to decide "definitely a
+`proofIrrel` (`ProofTm.fast`) *reads* a head's stored data to decide "definitely a
 proof" — and derive `DefEq env d (.fvar i ty) (.fvar i' ty')` for
 every `i`, `i'`, which no model satisfies.  The recursive-structure rules
 (`redL`, `natSucc`, `eta`, `structUnit`) are therefore not a
@@ -428,14 +427,8 @@ inductive DefEq (env : Env) : Nat → Expr → Expr → Prop where
       Infer env .full (d + 1) (body₁.instantiate1 (.fvar d ty₁)) t₁ →
       DefEq env (d + 1) t₁ (B.instantiate1 (.fvar d ty₁)) →
       DefEq env d (.lam ty₁ body₁) b
-  /-- **The `isProofFast` yes-arm** (`propIrrel`, `Kernel/Core.lean`):
-  one head's stored data say "a proposition at every valuation"
-  (`prf_of_isProofFast`); at the right-hand side's head, with `symm`. -/
-  | proofFast {d : Nat} {a b : Expr} :
-      isProofFast env.find? env.findTable? a = true →
-      DefEq env d a b
-  /-- **Proof irrelevance** (`propIrrel`'s slow arm, `Kernel/Core.lean`,
-  and `proofIrrel`): `a` is a proof (`ProofTm`).
+  /-- **Proof irrelevance** (`proofIrrel`, `Kernel/Core.lean`): `a` is a proof
+  (`ProofTm`).
   Nothing is asked of `b`.  Where the two sides have one type, `b` is a
   proof of the same proposition; where they do not, the rule relates a
   proof to an arbitrary term, and claims nothing (`DefEqSem` is about two
@@ -544,9 +537,9 @@ hereditary half needs the type's syntax: a ∀ whose sort is `Prop` has a body w
 `Prop` (the fragment's `eq_pt_of_IORel_prop`). -/
 inductive PropTy (env : Env) : Nat → Expr → Prop where
   /-- The head-symbol reader says "a proposition at every valuation"
-  (`propPt_of_isPropFast`). -/
-  | fast {d : Nat} {T : Expr} :
-      isPropFast env.find? env.findTable? T = true → PropTy env d T
+  (`PropTy.fast_sound`). -/
+  | fast {d : Nat} {T : Expr} {pw : PropWhen} :
+      typeSortPW env.find? T = some pw → pw.isProp = true → PropTy env d T
   /-- The io-inferred type reduces to a sort equivalent to `Prop`. -/
   | sort {d : Nat} {T tt : Expr} {u : Level} :
       Infer env .io d T tt → Red env d tt (.sort u) →
@@ -554,25 +547,12 @@ inductive PropTy (env : Env) : Nat → Expr → Prop where
 
 /-- **A proof** (`proofIrrel`, `Kernel/Core.lean`; official's `is_proof`). -/
 inductive ProofTm (env : Env) : Nat → Expr → Prop where
-  /-- The head-symbol reader says "a proof at every valuation" (`prf_of_isProofFast`). -/
-  | fast {d : Nat} {a : Expr} :
-      isProofFast env.find? env.findTable? a = true → ProofTm env d a
+  /-- The head-symbol reader says "a proof at every valuation" (`ProofTm.fast_sound`). -/
+  | fast {d : Nat} {a : Expr} {pw : PropWhen} :
+      proofPW env.find? a = some pw → pw.isProp = true → ProofTm env d a
   /-- The io-inferred type is a proposition. -/
   | type {d : Nat} {a ta : Expr} :
       Infer env .io d a ta → PropTy env d ta → ProofTm env d a
-  /-- The head is a constant whose stored type, io-inferred at the constant's own level
-  parameters, has a sort that is `Prop` at the use's levels (`headIsProof`). -/
-  | const {d : Nat} {a t : Expr} {cv : ConstantVal} {us : List Level} {l : Level} :
-      headQuery env.find? env.findTable? (proofHead a) = some (.sortOf cv us) →
-      Infer env .io 0 cv.type t → Red env 0 t (.sort l) →
-      (Level.substPW cv.levelParams us (Level.zeronessOf l)).isProp = true → ProofTm env d a
-  /-- The head is a projection whose field's stored type is a proposition at the levels of the
-  subject's io-inferred, head-normalised type (`headIsProof`). -/
-  | proj {d : Nat} {a e te w : Expr} {S : Name} {tbl : ProjTable} {pw : PropWhen}
-      {us : List Level} :
-      headQuery env.find? env.findTable? (proofHead a) = some (.levelsOf e S tbl pw) →
-      Infer env .io d e te → Red env d te w → residualLevels S tbl (some w) = some us →
-      (Level.substPW tbl.levelParams us pw).isProp = true → ProofTm env d a
 
 /-- **A unit-like type** (`unitLikeLoop`, `Kernel/Core.lean`; official's
 `is_unit_like`): its reduct is a ∀ whose opened codomain is unit-like, or

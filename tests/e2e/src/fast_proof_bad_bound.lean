@@ -1,5 +1,5 @@
 --#export FastProofBad.bound
-/- A bound variable is read off its own binder: in `let h := True.intro; let n := 5; n` the
+/- A bound variable's type is its own binder's: in `let h := True.intro; let n := 5; n` the
    variable `n` is data, and the binder outside its own is the proof `h`.  So it is not the same
    term with `6`.  Added with the kernel check skipped. -/
 import Lean
